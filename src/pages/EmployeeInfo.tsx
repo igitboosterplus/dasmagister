@@ -115,6 +115,9 @@ interface AttendanceRecord {
   validation_status: string | null;
   late_minutes: number | null;
   attendance_status: string | null;
+  is_regularized?: boolean | null;
+  regularization_note?: string | null;
+  regularization_type?: string | null;
   created_at: string;
   site?: { id: string; name: string } | null;
 }
@@ -303,6 +306,9 @@ export default function EmployeeInfo() {
           validation_status,
           late_minutes,
           attendance_status,
+          is_regularized,
+          regularization_note,
+          regularization_type,
           created_at,
           site:sites ( id, name )
         `)
@@ -978,7 +984,12 @@ export default function EmployeeInfo() {
 
                               {/* Statut Badge */}
                               <TableCell className="whitespace-nowrap">
-                                {isAbsent ? (
+                                {att.is_regularized && (
+                                    <Badge variant="outline" className="text-[10px] text-indigo-700 bg-indigo-50 border-indigo-200" title={att.regularization_note || 'Régularisé'}>
+                                      Régularisé
+                                    </Badge>
+                                  )}
+                                  {isAbsent ? (
                                   <Badge variant="destructive" className="text-xs">
                                     Absent
                                   </Badge>

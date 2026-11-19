@@ -1,3 +1,8 @@
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { DirectRegularizationModal } from '@/components/Attendance/DirectRegularizationModal';
+import { CorrectionRequestsManagerTab } from '@/components/Attendance/CorrectionRequestsManagerTab';
+import { CorrectionLogsTab } from '@/components/Attendance/CorrectionLogsTab';
+import { History } from 'lucide-react';
 import {
   useCallback,
   useEffect,
@@ -338,7 +343,12 @@ export default function ManagerAttendanceReview() {
   // ERROR
   // ----------------------------------------------------------
 
-  const [errorMessage, setErrorMessage] =
+    const [activeTab, setActiveTab] = useState('daily');
+  const [pendingRequestsCount, setPendingRequestsCount] = useState(0);
+  const [directRegularizeOpen, setDirectRegularizeOpen] = useState(false);
+  const [regularizePreselectRow, setRegularizePreselectRow] = useState<AttendanceRow | null>(null);
+
+const [errorMessage, setErrorMessage] =
     useState<string | null>(null);
 
   useEffect(() => {
@@ -378,57 +388,53 @@ export default function ManagerAttendanceReview() {
          * ------------------------------------------------------
          */
 
-        const {
-          data,
-          error,
-        } = await supabase
-          .from('attendances')
-          .select(`
-            id,
-            employee_id,
-            site_id,
-            attendance_date,
+       
+const {
+  data,
+  error,
+} = await supabase
+  .from('attendances')
+  .select(`
+    id,
+    employee_id,
+    site_id,
+    attendance_date,
 
-            check_in,
-            check_out,
+    check_in,
+    check_out,
 
-            check_in_latitude,
-            check_in_longitude,
+    check_in_latitude,
+    check_in_longitude,
 
-            check_in_accuracy_m,
-            check_out_accuracy_m,
+    check_in_accuracy_m,
+    check_out_accuracy_m,
 
-            check_in_distance_m,
-            check_out_distance_m,
+    check_in_distance_m,
+    check_out_distance_m,
 
-            validation_method,
-            validation_status,
+    validation_method,
+    validation_status,
 
-            client_timestamp,
-            synced_at,
+    client_timestamp,
+    synced_at,
 
-            employee:employees (
-              id,
-              first_name,
-              last_name
-            ),
+    employee:employees!attendances_employee_id_fkey (
+      id,
+      first_name,
+      last_name
+    ),
 
-            site:sites (
-              id,
-              name
-            )
-          `)
-          .eq(
-            'attendance_date',
-            selectedDate
-          )
-          .order(
-            'check_in',
-            {
-              ascending: true,
-              nullsFirst: false,
-            }
-          );
+    site:sites (
+      id,
+      name
+    )
+  `)
+  .eq('attendance_date', selectedDate)
+  .order('check_in', {
+    ascending: true,
+    nullsFirst: false,
+  });
+
 
         if (error) {
           throw error;
@@ -729,178 +735,75 @@ export default function ManagerAttendanceReview() {
 
 
   // ==========================================================
-  // LOG ACTION
+  // APPROVE (RPC sécurisé SECURITY DEFINER)
   // ==========================================================
 
-  const logAction = async (
-    row: AttendanceRow,
-    action:
-      | 'attendance_approved'
-      | 'attendance_rejected',
-    reason?: string
-  ) => {
-    if (!profile) {
-      return;
-    }
-
-    const {
-      error,
-    } = await supabase
-      .from('employee_actions')
-      .insert({
-        employee_id:
-          row.employee_id,
-
-        performed_by:
-          profile.id,
-
-        action,
-
-        old_data: {
-          validation_status:
-            row.validation_status,
-        },
-
-        new_data: {
-          validation_status:
-            action ===
-              'attendance_approved'
-              ? 'valid'
-              : 'rejected',
-        },
-
-        reason:
-          reason || null,
-      });
-
-    if (error) {
-      console.error(
-        'Erreur historique action :',
-        error
-      );
-    }
-  };
-
-
-  // ==========================================================
-  // APPROVE
-  // ==========================================================
-
-  const handleApprove = async (
-    row: AttendanceRow
-  ) => {
+  const handleApprove = async (row: AttendanceRow) => {
     try {
       setProcessingId(row.id);
 
-      const {
-        error,
-      } = await supabase
-        .from('attendances')
-        .update({
-          validation_status:
-            'valid',
-        })
-        .eq(
-          'id',
-          row.id
-        );
+      const { error } = await supabase.rpc('approve_attendance', {
+        p_attendance_id: row.id,
+      });
 
-      if (error) {
-        throw error;
-      }
+      if (error) throw error;
 
-      await logAction(
-        row,
-        'attendance_approved'
-      );
+      toast({
+        title: 'Pointage validé',
+        description: 'Le pointage a été validé avec succès.',
+      });
 
       setRows((current) =>
         current.map((item) =>
           item.id === row.id
-            ? {
-              ...item,
-              validation_status:
-                'valid',
-            }
+            ? { ...item, validation_status: 'valid' }
             : item
         )
       );
-
     } catch (error: any) {
-      console.error(
-        error
-      );
-
-      setErrorMessage(
-        error?.message ||
-        'Impossible de valider ce pointage.'
-      );
-
+      console.error('Erreur validation pointage:', error);
+      setErrorMessage(error?.message || 'Impossible de valider ce pointage.');
     } finally {
       setProcessingId(null);
     }
   };
 
-
   // ==========================================================
   // OPEN REJECT
   // ==========================================================
 
-  const openRejectDialog = (
-    row: AttendanceRow
-  ) => {
+  const openRejectDialog = (row: AttendanceRow) => {
     setRejectRow(row);
     setRejectReason('');
     setRejectDialogOpen(true);
   };
 
-
   // ==========================================================
-  // REJECT
+  // REJECT (RPC sécurisé SECURITY DEFINER)
   // ==========================================================
 
   const handleReject = async () => {
-    if (!rejectRow) {
-      return;
-    }
+    if (!rejectRow) return;
 
     try {
-      setProcessingId(
-        rejectRow.id
-      );
+      setProcessingId(rejectRow.id);
 
-      const {
-        error,
-      } = await supabase
-        .from('attendances')
-        .update({
-          validation_status:
-            'rejected',
-        })
-        .eq(
-          'id',
-          rejectRow.id
-        );
+      const { error } = await supabase.rpc('reject_attendance', {
+        p_attendance_id: rejectRow.id,
+        p_reason: rejectReason.trim(),
+      });
 
-      if (error) {
-        throw error;
-      }
+      if (error) throw error;
 
-      await logAction(
-        rejectRow,
-        'attendance_rejected',
-        rejectReason.trim() ||
-        undefined
-      );
+      toast({
+        title: 'Pointage invalidé',
+        description: 'Le pointage a été rejeté.',
+      });
 
       setRows((current) =>
         current.map((item) =>
           item.id === rejectRow.id
-            ? {
-              ...item,
-              validation_status:
-                'rejected',
-            }
+            ? { ...item, validation_status: 'rejected' }
             : item
         )
       );
@@ -908,22 +811,13 @@ export default function ManagerAttendanceReview() {
       setRejectDialogOpen(false);
       setRejectRow(null);
       setRejectReason('');
-
     } catch (error: any) {
-      console.error(
-        error
-      );
-
-      setErrorMessage(
-        error?.message ||
-        'Impossible de rejeter ce pointage.'
-      );
-
+      console.error('Erreur rejet pointage:', error);
+      setErrorMessage(error?.message || 'Impossible de rejeter ce pointage.');
     } finally {
       setProcessingId(null);
     }
   };
-
 
   // ==========================================================
   // RESET FILTERS
@@ -1009,12 +903,21 @@ export default function ManagerAttendanceReview() {
 
 
           <div className="flex items-center gap-2">
+            <Button
+              variant="default"
+              onClick={() => {
+                setRegularizePreselectRow(null);
+                setDirectRegularizeOpen(true);
+              }}
+              className="gap-2 bg-blue-600 hover:bg-blue-700 text-white"
+            >
+              <Clock3 className="h-4 w-4" />
+              Régulariser un pointage
+            </Button>
 
             <Button
               variant="outline"
-              onClick={() =>
-                load(true)
-              }
+              onClick={() => load(true)}
               disabled={refreshing}
               className="gap-2"
             >
@@ -1041,10 +944,36 @@ export default function ManagerAttendanceReview() {
 
 
         {/* ==================================================
-            DATE + STATS
+            TABS NAVIGATION
         ================================================== */}
 
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
+          <TabsList className="grid w-full grid-cols-3 max-w-xl">
+            <TabsTrigger value="daily" className="gap-2">
+              <Activity className="h-4 w-4" />
+              Pointages du jour
+            </TabsTrigger>
+            <TabsTrigger value="requests" className="gap-2">
+              <Clock3 className="h-4 w-4" />
+              Demandes
+              {pendingRequestsCount > 0 && (
+                <span className="ml-1 px-2 py-0.5 rounded-full text-xs font-bold bg-amber-500 text-white">
+                  {pendingRequestsCount}
+                </span>
+              )}
+            </TabsTrigger>
+            <TabsTrigger value="logs" className="gap-2">
+              <History className="h-4 w-4" />
+              Historique d'audit
+            </TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="daily" className="space-y-6">
+            {/* ==================================================
+                DATE + STATS
+            ================================================== */}
+
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
 
           {/* TOTAL */}
 
@@ -2013,6 +1942,20 @@ export default function ManagerAttendanceReview() {
         )}
 
 
+        </TabsContent>
+
+          <TabsContent value="requests" className="space-y-6">
+            <CorrectionRequestsManagerTab
+              structureId={profile?.structure_id}
+              onRequestCountChange={setPendingRequestsCount}
+            />
+          </TabsContent>
+
+          <TabsContent value="logs" className="space-y-6">
+            <CorrectionLogsTab structureId={profile?.structure_id} />
+          </TabsContent>
+        </Tabs>
+
         {/* ==================================================
             DETAILS DIALOG
         ================================================== */}
@@ -2421,6 +2364,19 @@ export default function ManagerAttendanceReview() {
           </DialogContent>
 
         </Dialog>
+
+        <DirectRegularizationModal
+          isOpen={directRegularizeOpen}
+          onClose={() => {
+            setDirectRegularizeOpen(false);
+            setRegularizePreselectRow(null);
+          }}
+          onSuccess={() => {
+            void load(true);
+          }}
+          structureId={profile?.structure_id}
+          preselectedRow={regularizePreselectRow}
+        />
 
       </div>
     </DashboardLayout>

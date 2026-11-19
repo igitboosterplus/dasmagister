@@ -1,3 +1,5 @@
+import { EmployeeCorrectionRequestModal } from '@/components/Attendance/EmployeeCorrectionRequestModal';
+import { EmployeeCorrectionRequestsList } from '@/components/Attendance/EmployeeCorrectionRequestsList';
 import {
   useCallback,
   useEffect,
@@ -677,7 +679,10 @@ export default function Attendance() {
       []
     );
 
-  const [history, setHistory] =
+    const [correctionModalOpen, setCorrectionModalOpen] = useState(false);
+  const [correctionDateDefault, setCorrectionDateDefault] = useState<string | undefined>(undefined);
+
+const [history, setHistory] =
     useState<AttendanceRecord[]>(
       []
     );
@@ -3266,17 +3271,32 @@ export default function Attendance() {
             </div>
           </div>
 
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              void refreshAll();
-            }}
-            disabled={loading}
-          >
-            <RefreshCw className="h-4 w-4 mr-2" />
-            Actualiser
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setCorrectionDateDefault(undefined);
+                setCorrectionModalOpen(true);
+              }}
+              className="border-indigo-200 text-indigo-700 hover:bg-indigo-50 gap-1.5"
+            >
+              <Clock className="h-4 w-4" />
+              Demander une régularisation
+            </Button>
+
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                void refreshAll();
+              }}
+              disabled={loading}
+            >
+              <RefreshCw className="h-4 w-4 mr-2" />
+              Actualiser
+            </Button>
+          </div>
         </div>
 
         {/* ====================================================
@@ -3865,6 +3885,9 @@ export default function Attendance() {
                   <th className="px-4 py-3 text-left">
                     Statut
                   </th>
+                  <th className="px-4 py-3 text-right">
+                    Action
+                  </th>
                 </tr>
               </thead>
 
@@ -3922,6 +3945,20 @@ export default function Attendance() {
                           record
                         )}
                       </td>
+                      <td className="px-4 py-3 text-sm text-right">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-8 px-2 text-xs text-indigo-600 hover:text-indigo-800 hover:bg-indigo-50"
+                          title="Demander une régularisation pour cette date"
+                          onClick={() => {
+                            setCorrectionDateDefault(record.attendance_date);
+                            setCorrectionModalOpen(true);
+                          }}
+                        >
+                          Régulariser
+                        </Button>
+                      </td>
                     </tr>
                   )
                 )}
@@ -3930,7 +3967,7 @@ export default function Attendance() {
                   0 && (
                     <tr>
                       <td
-                        colSpan={5}
+                        colSpan={6}
                         className="px-4 py-8 text-center text-muted-foreground"
                       >
                         Aucun historique de
@@ -3960,6 +3997,15 @@ export default function Attendance() {
             </span>
           </div>
         )}
+
+        <EmployeeCorrectionRequestModal
+          isOpen={correctionModalOpen}
+          onClose={() => setCorrectionModalOpen(false)}
+          onSuccess={() => {
+            void loadHistory();
+          }}
+          defaultDate={correctionDateDefault}
+        />
       </div>
     </DashboardLayout>
   );
