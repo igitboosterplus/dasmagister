@@ -12,6 +12,7 @@ import {
   User,
   LogOut,
   AlertCircle,
+  UserX,
   Clock,
   Sparkles,
   RefreshCw,
@@ -129,7 +130,45 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         </div>
       );
     }
-    if (profile.account_status === 'rejected' || profile.account_status === 'suspended' || !profile.is_active) {
+    if (profile.account_status === 'rejected') {
+      return (
+        <div className="flex min-h-screen flex-col items-center justify-center p-4 bg-background">
+          <div className="max-w-md w-full rounded-2xl border border-rose-500/30 bg-card p-8 text-center shadow-lg space-y-5 animate-fade-in">
+            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-rose-500/10 text-rose-600 dark:text-rose-400">
+              <UserX className="h-8 w-8" />
+            </div>
+            <div>
+              <h1 className="text-2xl font-bold font-display text-rose-600 dark:text-rose-400">
+                Inscription non retenue
+              </h1>
+              <p className="text-sm text-muted-foreground mt-2 leading-relaxed">
+                Votre demande d'inscription n'a pas été validée par la direction de l'établissement.
+              </p>
+              {profile.rejection_reason && (
+                <div className="mt-4 p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/50 text-left">
+                  <p className="text-xs font-semibold text-rose-700 dark:text-rose-300 uppercase tracking-wider">
+                    Motif communiqué :
+                  </p>
+                  <p className="text-sm text-foreground mt-1 whitespace-pre-wrap">
+                    {profile.rejection_reason}
+                  </p>
+                </div>
+              )}
+            </div>
+            <div className="pt-2">
+              <button
+                onClick={signOut}
+                className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+              >
+                <LogOut className="h-4 w-4" />
+                Se déconnecter
+              </button>
+            </div>
+          </div>
+        </div>
+      );
+    }
+    if (profile.account_status === 'suspended' || !profile.is_active) {
       return (
         <div className="flex min-h-screen flex-col items-center justify-center p-4 bg-background">
           <div className="max-w-md w-full rounded-2xl border bg-card p-8 text-center shadow-lg space-y-5 animate-fade-in">

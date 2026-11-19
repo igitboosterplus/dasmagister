@@ -414,7 +414,7 @@ export default function Login() {
       const lastName =
         parts
           .slice(1)
-          .join(' ') || '.';
+          .join(' ') || parts[0];
 
 
       /*
@@ -468,7 +468,7 @@ export default function Login() {
           'Compte créé',
 
         description:
-          `Votre compte a été créé pour ${selected.name}.`,
+          `Votre compte a été créé pour ${selected.name}. Votre demande est en attente de validation.`,
       });
 
 

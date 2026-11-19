@@ -704,6 +704,59 @@ export type Database = {
           },
         ]
       }
+      magistere_work_schedules: {
+        Row: {
+          id: string
+          structure_id: string
+          name: string
+          code: string | null
+          work_start: string
+          work_end: string
+          grace_period_minutes: number
+          color: string | null
+          description: string | null
+          is_active: boolean
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          structure_id: string
+          name: string
+          code?: string | null
+          work_start: string
+          work_end: string
+          grace_period_minutes?: number
+          color?: string | null
+          description?: string | null
+          is_active?: boolean
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          structure_id?: string
+          name?: string
+          code?: string | null
+          work_start?: string
+          work_end?: string
+          grace_period_minutes?: number
+          color?: string | null
+          description?: string | null
+          is_active?: boolean
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "magistere_work_schedules_structure_id_fkey"
+            columns: ["structure_id"]
+            isOneToOne: false
+            referencedRelation: "structures"
+            referencedColumns: ["id"]
+          }
+        ]
+      }
       employees: {
         Row: {
           account_status: Database["public"]["Enums"]["account_status"]
@@ -725,6 +778,7 @@ export type Database = {
           site_id: string | null
           structure_id: string | null
           updated_at: string
+          work_schedule_id: string | null
         }
         Insert: {
           account_status?: Database["public"]["Enums"]["account_status"]
@@ -746,6 +800,7 @@ export type Database = {
           site_id?: string | null
           structure_id?: string | null
           updated_at?: string
+          work_schedule_id?: string | null
         }
         Update: {
           account_status?: Database["public"]["Enums"]["account_status"]
@@ -767,6 +822,7 @@ export type Database = {
           site_id?: string | null
           structure_id?: string | null
           updated_at?: string
+          work_schedule_id?: string | null
         }
         Relationships: [
           {

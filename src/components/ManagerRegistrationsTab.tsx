@@ -7,7 +7,6 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
-  CardDescription,
 } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -32,18 +31,15 @@ import {
 import { formatDistanceToNow, parseISO } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import {
-  UserPlus,
   UserCheck,
   UserX,
   Phone,
   Clock,
   Loader2,
-  CheckCircle2,
   Search,
-  Filter,
   ShieldCheck,
-  Inbox,
   Briefcase,
+  RotateCcw,
 } from 'lucide-react';
 
 interface PendingCandidate {
@@ -52,7 +48,9 @@ interface PendingCandidate {
   last_name: string;
   phone: string | null;
   account_status: string;
+  rejection_reason?: string | null;
   created_at: string;
+  updated_at?: string;
   service_id: string | null;
   position_id: string | null;
   positions?: { id: string; name: string } | { id: string; name: string }[];
@@ -69,7 +67,9 @@ export function ManagerRegistrationsTab({
   const { profile } = useAuth();
   const { toast } = useToast();
 
+  const [activeSubTab, setActiveSubTab] = useState<'pending' | 'rejected'>('pending');
   const [candidates, setCandidates] = useState<PendingCandidate[]>([]);
+  const [rejectedCandidates, setRejectedCandidates] = useState<PendingCandidate[]>([]);
   const [positions, setPositions] = useState<{ id: string; name: string }[]>([]);
   const [services, setServices] = useState<{ id: string; name: string }[]>([]);
   const [loading, setLoading] = useState(true);
@@ -89,30 +89,58 @@ export function ManagerRegistrationsTab({
     if (!structureId) return;
     try {
       setLoading(true);
-      const { data, error } = await supabase
-        .from('employees')
-        .select(`
-          id,
-          first_name,
-          last_name,
-          phone,
-          account_status,
-          created_at,
-          service_id,
-          position_id,
-          positions (id, name),
-          services (id, name)
-        `)
-        .eq('structure_id', structureId)
-        .eq('account_status', 'pending')
-        .order('created_at', { ascending: false });
 
-      if (error) throw error;
+      const [pendingRes, rejectedRes] = await Promise.all([
+        supabase
+          .from('employees')
+          .select(`
+            id,
+            first_name,
+            last_name,
+            phone,
+            account_status,
+            rejection_reason,
+            created_at,
+            updated_at,
+            service_id,
+            position_id,
+            positions (id, name),
+            services (id, name)
+          `)
+          .eq('structure_id', structureId)
+          .eq('account_status', 'pending')
+          .order('created_at', { ascending: false }),
+        supabase
+          .from('employees')
+          .select(`
+            id,
+            first_name,
+            last_name,
+            phone,
+            account_status,
+            rejection_reason,
+            created_at,
+            updated_at,
+            service_id,
+            position_id,
+            positions (id, name),
+            services (id, name)
+          `)
+          .eq('structure_id', structureId)
+          .eq('account_status', 'rejected')
+          .order('updated_at', { ascending: false }),
+      ]);
 
-      const list = (data || []) as unknown as PendingCandidate[];
-      setCandidates(list);
+      if (pendingRes.error) throw pendingRes.error;
+
+      const pList = (pendingRes.data || []) as unknown as PendingCandidate[];
+      const rList = (rejectedRes.data || []) as unknown as PendingCandidate[];
+
+      setCandidates(pList);
+      setRejectedCandidates(rList);
+
       if (onCountChange) {
-        onCountChange(list.length);
+        onCountChange(pList.length);
       }
     } catch (err: any) {
       console.error('Erreur chargement candidats:', err);
@@ -185,12 +213,12 @@ export function ManagerRegistrationsTab({
             service_id: selectedSrv,
             approved_by: profile?.id,
             approved_at: new Date().toISOString(),
+            rejection_reason: null,
           })
           .eq('id', candidate.id);
 
         if (updateError) throw updateError;
 
-        // Notification de validation pour le nouvel employé (Direction Manager -> Employé)
         await supabase.from('notifications').insert({
           recipient_employee_id: candidate.id,
           type: 'registration_approved',
@@ -254,7 +282,7 @@ export function ManagerRegistrationsTab({
       }
 
       toast({
-        title: 'Inscription rejetée',
+        title: 'Inscription refusée',
         description: 'La décision a été transmise à l’utilisateur.',
       });
 
@@ -274,7 +302,9 @@ export function ManagerRegistrationsTab({
     }
   };
 
-  const filteredCandidates = candidates.filter((c) => {
+  const currentList = activeSubTab === 'pending' ? candidates : rejectedCandidates;
+
+  const filteredCandidates = currentList.filter((c) => {
     if (!searchQuery) return true;
     const q = searchQuery.toLowerCase();
     const fullName = `${c.first_name} ${c.last_name}`.toLowerCase();
@@ -287,15 +317,15 @@ export function ManagerRegistrationsTab({
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h3 className="text-lg font-bold tracking-tight flex items-center gap-2">
-            <span>Demandes d'inscription en attente</span>
+            <span>Gestion des inscriptions</span>
             {candidates.length > 0 && (
               <Badge variant="secondary" className="bg-amber-500/10 text-amber-700 dark:text-amber-400 font-bold border-amber-500/20">
-                {candidates.length} nouveau{candidates.length > 1 ? 'x' : ''}
+                {candidates.length} en attente
               </Badge>
             )}
           </h3>
           <p className="text-xs text-muted-foreground mt-0.5">
-            Examinez les demandes d'inscription au sein de votre structure, confirmez l'affectation et activez l'accès.
+            Examinez les demandes d'inscription au sein de votre structure, confirmez l'affectation ou refusez l'accès.
           </p>
         </div>
 
@@ -310,6 +340,57 @@ export function ManagerRegistrationsTab({
         </div>
       </div>
 
+      {/* Onglets secondaires : En attente / Refusées */}
+      <div className="flex items-center gap-2 border-b border-border/40 pb-3">
+        <button
+          type="button"
+          onClick={() => setActiveSubTab('pending')}
+          className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+            activeSubTab === 'pending'
+              ? 'bg-primary text-primary-foreground shadow-xs'
+              : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+          }`}
+        >
+          <Clock className="h-3.5 w-3.5" />
+          <span>En attente</span>
+          <Badge
+            variant="secondary"
+            className={`text-[10px] px-1.5 py-0 h-4 min-w-4 flex items-center justify-center font-bold ${
+              activeSubTab === 'pending'
+                ? 'bg-primary-foreground/20 text-primary-foreground'
+                : 'bg-muted-foreground/15 text-muted-foreground'
+            }`}
+          >
+            {candidates.length}
+          </Badge>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveSubTab('rejected')}
+          className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+            activeSubTab === 'rejected'
+              ? 'bg-rose-600 text-white shadow-xs'
+              : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+          }`}
+        >
+          <UserX className="h-3.5 w-3.5" />
+          <span>Inscriptions refusées</span>
+          {rejectedCandidates.length > 0 && (
+            <Badge
+              variant="secondary"
+              className={`text-[10px] px-1.5 py-0 h-4 min-w-4 flex items-center justify-center font-bold ${
+                activeSubTab === 'rejected'
+                  ? 'bg-white/20 text-white'
+                  : 'bg-rose-500/10 text-rose-600 dark:text-rose-400'
+              }`}
+            >
+              {rejectedCandidates.length}
+            </Badge>
+          )}
+        </button>
+      </div>
+
       {loading ? (
         <div className="flex flex-col items-center justify-center py-16 text-muted-foreground">
           <Loader2 className="h-6 w-6 animate-spin text-primary mb-2" />
@@ -322,14 +403,18 @@ export function ManagerRegistrationsTab({
               <ShieldCheck className="h-6 w-6" />
             </div>
             <h4 className="font-semibold text-base text-foreground">
-              {candidates.length === 0
-                ? 'Toutes les inscriptions sont à jour !'
-                : 'Aucune inscription ne correspond à votre recherche.'}
+              {activeSubTab === 'pending'
+                ? candidates.length === 0
+                  ? 'Toutes les inscriptions sont traitées !'
+                  : 'Aucune inscription ne correspond à votre recherche.'
+                : rejectedCandidates.length === 0
+                ? 'Aucune inscription refusée.'
+                : 'Aucune inscription refusée ne correspond à votre recherche.'}
             </h4>
             <p className="text-xs text-muted-foreground mt-1 max-w-sm">
-              {candidates.length === 0
-                ? 'Dès qu’un nouvel employé s’enregistre pour votre structure, sa fiche s’affichera ici avec une notification instantanée.'
-                : 'Modifiez vos critères de recherche.'}
+              {activeSubTab === 'pending'
+                ? 'Dès qu’un nouvel employé s’enregistre pour votre structure, sa demande s’affichera ici.'
+                : 'Les candidatures rejetées restent consultables ici avec possibilité de réexamen.'}
             </p>
           </CardContent>
         </Card>
@@ -339,16 +424,25 @@ export function ManagerRegistrationsTab({
             const isOperating = actionLoadingId === c.id;
             const currentPosName = Array.isArray(c.positions) ? c.positions[0]?.name : c.positions?.name;
             const currentSrvName = Array.isArray(c.services) ? c.services[0]?.name : c.services?.name;
+            const isRejected = c.account_status === 'rejected';
 
             return (
               <Card
                 key={c.id}
-                className="border-border/80 bg-card hover:border-primary/40 transition-all shadow-xs overflow-hidden"
+                className={`border bg-card transition-all shadow-xs overflow-hidden ${
+                  isRejected ? 'border-rose-500/30 bg-rose-500/[0.02]' : 'border-border/80 hover:border-primary/40'
+                }`}
               >
                 <CardHeader className="pb-3 border-b border-border/40 bg-muted/20">
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex items-center gap-3">
-                      <div className="h-10 w-10 rounded-full bg-primary/10 text-primary font-bold text-sm flex items-center justify-center ring-2 ring-primary/20">
+                      <div
+                        className={`h-10 w-10 rounded-full font-bold text-sm flex items-center justify-center ring-2 ${
+                          isRejected
+                            ? 'bg-rose-500/10 text-rose-600 ring-rose-500/20'
+                            : 'bg-primary/10 text-primary ring-primary/20'
+                        }`}
+                      >
                         {c.first_name[0]}
                         {c.last_name[0]}
                       </div>
@@ -359,7 +453,7 @@ export function ManagerRegistrationsTab({
                         <p className="text-xs text-muted-foreground flex items-center gap-1.5 mt-0.5">
                           <Clock className="h-3 w-3" />
                           <span>
-                            Inscrit{' '}
+                            {isRejected ? 'Refusé' : 'Inscrit'}{' '}
                             {c.created_at
                               ? formatDistanceToNow(parseISO(c.created_at), { addSuffix: true, locale: fr })
                               : 'récemment'}
@@ -370,9 +464,13 @@ export function ManagerRegistrationsTab({
 
                     <Badge
                       variant="outline"
-                      className="bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/30 text-[11px] font-semibold"
+                      className={
+                        isRejected
+                          ? 'bg-rose-500/10 text-rose-700 dark:text-rose-400 border-rose-500/30 text-[11px] font-semibold'
+                          : 'bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/30 text-[11px] font-semibold'
+                      }
                     >
-                      En attente
+                      {isRejected ? 'Refusée' : 'En attente'}
                     </Badge>
                   </div>
                 </CardHeader>
@@ -392,7 +490,7 @@ export function ManagerRegistrationsTab({
 
                     <div className="p-2.5 rounded-lg bg-muted/40 border border-border/50">
                       <span className="text-[10px] text-muted-foreground block font-medium">
-                        Rôle attribué
+                        Rôle demandé
                       </span>
                       <span className="font-semibold text-foreground flex items-center gap-1.5 mt-0.5">
                         <Briefcase className="h-3 w-3 text-primary" />
@@ -401,89 +499,121 @@ export function ManagerRegistrationsTab({
                     </div>
                   </div>
 
-                  {/* Affectation Poste & Service (Optionnel avant validation) */}
-                  <div className="space-y-3 pt-2 border-t border-border/40">
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      <div>
-                        <Label className="text-[11px] text-muted-foreground font-medium">
-                          Poste / Fonction
-                        </Label>
-                        <Select
-                          value={assignedPositions[c.id] || c.position_id || ''}
-                          onValueChange={(val) =>
-                            setAssignedPositions((prev) => ({ ...prev, [c.id]: val }))
-                          }
-                        >
-                          <SelectTrigger className="h-8 text-xs mt-1 bg-background">
-                            <SelectValue placeholder={currentPosName || 'Sélectionner un poste'} />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {positions.map((p) => (
-                              <SelectItem key={p.id} value={p.id} className="text-xs">
-                                {p.name}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      </div>
+                  {/* Si rejeté : affichage du motif */}
+                  {isRejected && (
+                    <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/20 border border-rose-200 dark:border-rose-900/40 text-xs">
+                      <span className="font-semibold text-rose-700 dark:text-rose-300 block mb-1">
+                        Motif du refus :
+                      </span>
+                      <p className="text-foreground whitespace-pre-wrap">
+                        {c.rejection_reason || 'Aucun motif précisé.'}
+                      </p>
+                    </div>
+                  )}
 
-                      {services.length > 0 && (
+                  {/* Affectation Poste & Service (Optionnel avant validation) */}
+                  {!isRejected && (
+                    <div className="space-y-3 pt-2 border-t border-border/40">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         <div>
                           <Label className="text-[11px] text-muted-foreground font-medium">
-                            Service de rattachement
+                            Poste / Fonction
                           </Label>
                           <Select
-                            value={assignedServices[c.id] || c.service_id || ''}
+                            value={assignedPositions[c.id] || c.position_id || ''}
                             onValueChange={(val) =>
-                              setAssignedServices((prev) => ({ ...prev, [c.id]: val }))
+                              setAssignedPositions((prev) => ({ ...prev, [c.id]: val }))
                             }
                           >
                             <SelectTrigger className="h-8 text-xs mt-1 bg-background">
-                              <SelectValue placeholder={currentSrvName || 'Sélectionner un service'} />
+                              <SelectValue placeholder={currentPosName || 'Sélectionner un poste'} />
                             </SelectTrigger>
                             <SelectContent>
-                              {services.map((s) => (
-                                <SelectItem key={s.id} value={s.id} className="text-xs">
-                                  {s.name}
+                              {positions.map((p) => (
+                                <SelectItem key={p.id} value={p.id} className="text-xs">
+                                  {p.name}
                                 </SelectItem>
                               ))}
                             </SelectContent>
                           </Select>
                         </div>
-                      )}
+
+                        {services.length > 0 && (
+                          <div>
+                            <Label className="text-[11px] text-muted-foreground font-medium">
+                              Service de rattachement
+                            </Label>
+                            <Select
+                              value={assignedServices[c.id] || c.service_id || ''}
+                              onValueChange={(val) =>
+                                setAssignedServices((prev) => ({ ...prev, [c.id]: val }))
+                              }
+                            >
+                              <SelectTrigger className="h-8 text-xs mt-1 bg-background">
+                                <SelectValue placeholder={currentSrvName || 'Sélectionner un service'} />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {services.map((s) => (
+                                  <SelectItem key={s.id} value={s.id} className="text-xs">
+                                    {s.name}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </div>
+                        )}
+                      </div>
                     </div>
-                  </div>
+                  )}
 
                   {/* Boutons d'action */}
                   <div className="flex items-center gap-2 pt-2 border-t border-border/40">
-                    <Button
-                      size="sm"
-                      disabled={isOperating}
-                      onClick={() => handleApprove(c)}
-                      className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white text-xs h-9 font-medium shadow-xs"
-                    >
-                      {isOperating ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" />
-                      ) : (
-                        <UserCheck className="h-3.5 w-3.5 mr-1.5" />
-                      )}
-                      Valider et activer l'accès
-                    </Button>
+                    {isRejected ? (
+                      <Button
+                        size="sm"
+                        disabled={isOperating}
+                        onClick={() => handleApprove(c)}
+                        className="w-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs h-9 font-medium shadow-xs"
+                      >
+                        {isOperating ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" />
+                        ) : (
+                          <RotateCcw className="h-3.5 w-3.5 mr-1.5" />
+                        )}
+                        Réexaminer & Valider l'accès
+                      </Button>
+                    ) : (
+                      <>
+                        <Button
+                          size="sm"
+                          disabled={isOperating}
+                          onClick={() => handleApprove(c)}
+                          className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white text-xs h-9 font-medium shadow-xs"
+                        >
+                          {isOperating ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" />
+                          ) : (
+                            <UserCheck className="h-3.5 w-3.5 mr-1.5" />
+                          )}
+                          Valider et activer l'accès
+                        </Button>
 
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      disabled={isOperating}
-                      onClick={() => {
-                        setSelectedCandidate(c);
-                        setRejectReason('');
-                        setRejectDialogOpen(true);
-                      }}
-                      className="text-xs h-9 text-rose-600 hover:text-rose-700 hover:bg-rose-500/10 border-rose-500/30"
-                    >
-                      <UserX className="h-3.5 w-3.5 mr-1.5" />
-                      Refuser
-                    </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          disabled={isOperating}
+                          onClick={() => {
+                            setSelectedCandidate(c);
+                            setRejectReason('');
+                            setRejectDialogOpen(true);
+                          }}
+                          className="text-xs h-9 text-rose-600 hover:text-rose-700 hover:bg-rose-500/10 border-rose-500/30"
+                        >
+                          <UserX className="h-3.5 w-3.5 mr-1.5" />
+                          Refuser
+                        </Button>
+                      </>
+                    )}
                   </div>
                 </CardContent>
               </Card>
@@ -493,7 +623,16 @@ export function ManagerRegistrationsTab({
       )}
 
       {/* Dialogue de Refus */}
-      <Dialog open={rejectDialogOpen} onOpenChange={setRejectDialogOpen}>
+      <Dialog
+        open={rejectDialogOpen}
+        onOpenChange={(open) => {
+          setRejectDialogOpen(open);
+          if (!open) {
+            setSelectedCandidate(null);
+            setRejectReason('');
+          }
+        }}
+      >
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-rose-600">
@@ -526,7 +665,12 @@ export function ManagerRegistrationsTab({
             <Button
               variant="outline"
               size="sm"
-              onClick={() => setRejectDialogOpen(false)}
+              disabled={Boolean(actionLoadingId)}
+              onClick={() => {
+                setRejectDialogOpen(false);
+                setSelectedCandidate(null);
+                setRejectReason('');
+              }}
             >
               Annuler
             </Button>

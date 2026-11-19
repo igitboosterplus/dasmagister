@@ -48,6 +48,14 @@ export function MagistereEmployeeFeatures({
   const [searchParams, setSearchParams] = useSearchParams();
   const initialTab = searchParams.get('tab') || 'missions';
   const [activeTab, setActiveTab] = useState<string>(initialTab);
+  const [schedule, setSchedule] = useState<{
+    name: string;
+    work_start: string;
+    work_end: string;
+    grace_period_minutes: number;
+    color: string | null;
+    description: string | null;
+  } | null>(null);
 
   const [counts, setCounts] = useState({
     activeMissions: 0,
@@ -90,6 +98,29 @@ export function MagistereEmployeeFeatures({
         const aList = absencesRes.data || [];
         const rList = reportsRes.data || [];
 
+        // Récupérer la plage horaire assignée
+        try {
+          const { data: empData } = await supabase
+            .from('employees')
+            .select('work_schedule_id')
+            .eq('id', employeeId)
+            .single();
+
+          if ((empData as any)?.work_schedule_id) {
+            const { data: sData } = await (supabase as any)
+              .from('magistere_work_schedules')
+              .select('*')
+              .eq('id', (empData as any).work_schedule_id)
+              .maybeSingle();
+
+            if (sData) {
+              setSchedule(sData);
+            }
+          }
+        } catch (err) {
+          console.warn('Erreur chargement horaire collaborateur:', err);
+        }
+
         setCounts({
           activeMissions: mList.filter((m) => m.status === 'in_progress' || m.status === 'assigned').length,
           totalMissions: mList.length,
@@ -108,6 +139,38 @@ export function MagistereEmployeeFeatures({
 
   return (
     <div className="space-y-6">
+      {/* Shift / Plage Horaire Assignée */}
+      {schedule && (
+        <div className="rounded-2xl border border-primary/20 bg-gradient-to-r from-primary/10 via-card to-card p-4 sm:p-5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-center gap-3.5">
+            <div className="p-2.5 rounded-xl bg-primary/15 text-primary border border-primary/20">
+              <Clock className="h-6 w-6" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                  Mon Shift / Plage Horaire Assignée
+                </span>
+                <Badge className="bg-primary/20 text-primary border-primary/30 text-[11px] font-bold">
+                  {schedule.name}
+                </Badge>
+              </div>
+              <p className="text-base sm:text-lg font-bold font-mono text-foreground mt-0.5">
+                {schedule.work_start.slice(0, 5)} — {schedule.work_end.slice(0, 5)}
+                <span className="text-xs font-normal text-muted-foreground ml-2">
+                  (tolérance retard : +{schedule.grace_period_minutes || 15} min)
+                </span>
+              </p>
+              {schedule.description && (
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  {schedule.description}
+                </p>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Employee Quick Overview Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
         <button

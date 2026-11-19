@@ -223,7 +223,7 @@ export default function DashboardManager() {
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [role, profile?.structure_id, fetchPendingRegistrations]);
+  }, [role, profile?.structure_id, isRhManager, fetchPendingRegistrations]);
 
   const handleManualRefresh = () => {
     setRefreshing(true);
@@ -781,7 +781,16 @@ export default function DashboardManager() {
         </div>
 
         {/* Dialogue de Refus d'inscription */}
-        <Dialog open={rejectDialogOpen} onOpenChange={setRejectDialogOpen}>
+        <Dialog
+          open={rejectDialogOpen}
+          onOpenChange={(open) => {
+            setRejectDialogOpen(open);
+            if (!open) {
+              setSelectedRejectEmployee(null);
+              setRejectReason('');
+            }
+          }}
+        >
           <DialogContent className="sm:max-w-md">
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2 text-rose-600">
@@ -814,7 +823,12 @@ export default function DashboardManager() {
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => setRejectDialogOpen(false)}
+                disabled={Boolean(actionLoadingId)}
+                onClick={() => {
+                  setRejectDialogOpen(false);
+                  setSelectedRejectEmployee(null);
+                  setRejectReason('');
+                }}
               >
                 Annuler
               </Button>

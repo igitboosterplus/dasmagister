@@ -695,7 +695,7 @@ export default function ManagerSites() {
     fetchSites();
     fetchCities();
 
-  }, [role, profile?.structure_id]);
+  }, [role, profile?.structure_id, isRhManager]);
 
 
   // ==========================================================

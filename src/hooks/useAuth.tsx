@@ -15,6 +15,17 @@ import { PushNotificationService } from '@/services/pushNotifications';
 export type AppRole =
   Database['public']['Enums']['employee_role'];
 
+export interface EmployeeWorkSchedule {
+  id: string;
+  name: string;
+  code?: string | null;
+  work_start: string;
+  work_end: string;
+  grace_period_minutes?: number;
+  color?: string | null;
+  description?: string | null;
+}
+
 export interface Employee {
   id: string;
   auth_user_id: string;
@@ -26,7 +37,10 @@ export interface Employee {
   position_id: string | null;
   site_id: string | null;
   manager_id: string | null;
+  work_schedule_id?: string | null;
+  work_schedule?: EmployeeWorkSchedule | null;
   account_status: string;
+  rejection_reason?: string | null;
   is_active: boolean;
   created_at: string;
   position_name?: string | null;
@@ -210,10 +224,27 @@ export function AuthProvider({
           ? raw.structures[0]?.name
           : raw.structures?.name;
 
+        let workSchedule: EmployeeWorkSchedule | null = null;
+        if (raw.work_schedule_id) {
+          try {
+            const { data: schedData } = await (supabase as any)
+              .from('magistere_work_schedules')
+              .select('*')
+              .eq('id', raw.work_schedule_id)
+              .maybeSingle();
+            if (schedData) {
+              workSchedule = schedData as EmployeeWorkSchedule;
+            }
+          } catch (err) {
+            console.warn('Could not load work schedule:', err);
+          }
+        }
+
         setProfile({
           ...raw,
           position_name: posName ?? null,
           structure_name: structName ?? null,
+          work_schedule: workSchedule,
         } as Employee);
       }
 
@@ -342,17 +373,15 @@ export function AuthProvider({
         setUser(currentSession?.user ?? null);
 
         if (currentSession?.user) {
-          setTimeout(() => {
-            if (mounted) {
-              fetchProfileAndRole(currentSession.user.id);
-            }
-          }, 0);
+          await fetchProfileAndRole(currentSession.user.id);
         } else {
           setProfile(null);
           setRole(null);
         }
 
-        setLoading(false);
+        if (mounted) {
+          setLoading(false);
+        }
       }
     );
 
@@ -674,6 +703,10 @@ export function AuthProvider({
         );
       }
 
+      if (data.user) {
+        await fetchProfileAndRole(data.user.id);
+      }
+
       return {
         error: null,
       };
@@ -721,8 +754,12 @@ export function AuthProvider({
   const normalizedPos = (profile?.position_name || '').toLowerCase().trim();
   const isRhManager = Boolean(
     normalizedPos === 'responsable rh' ||
+    normalizedPos === 'rh responsable' ||
     normalizedPos.includes('responsable rh') ||
+    normalizedPos.includes('rh responsable') ||
+    (normalizedPos.includes('responsable') && normalizedPos.includes('rh')) ||
     normalizedPos === 'responsable des ressources humaines' ||
+    normalizedPos.includes('ressources humaines') ||
     normalizedPos === 'drh'
   );
   const isManagerOrRh = Boolean(

@@ -50,6 +50,7 @@ import { fr } from 'date-fns/locale';
 
 import { useSearchParams } from 'react-router-dom';
 import { ManagerRegistrationsTab } from '@/components/ManagerRegistrationsTab';
+import { MagistereSchedulesTab } from './MagistereSchedulesTab';
 
 export function MagistereManagerFeatures({ structureId }: { structureId: string }) {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -68,7 +69,7 @@ export function MagistereManagerFeatures({ structureId }: { structureId: string 
   // Synchronisation avec l'URL param ?tab=
   useEffect(() => {
     const tabParam = searchParams.get('tab');
-    if (tabParam && ['missions', 'absences', 'reports', 'types', 'inscriptions'].includes(tabParam)) {
+    if (tabParam && ['missions', 'absences', 'reports', 'types', 'inscriptions', 'schedules'].includes(tabParam)) {
       setActiveTab(tabParam);
     }
   }, [searchParams]);
@@ -331,7 +332,7 @@ export function MagistereManagerFeatures({ structureId }: { structureId: string 
 
       {/* Tabs Layout */}
       <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full">
-        <TabsList className="grid grid-cols-2 sm:grid-cols-5 mb-6 w-full max-w-3xl h-auto p-1 bg-muted/60 rounded-xl">
+        <TabsList className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 mb-6 w-full max-w-4xl h-auto p-1 bg-muted/60 rounded-xl">
           <TabsTrigger value="missions" className="text-xs sm:text-sm py-2 rounded-lg">
             Missions
           </TabsTrigger>
@@ -362,6 +363,10 @@ export function MagistereManagerFeatures({ structureId }: { structureId: string 
               </span>
             )}
           </TabsTrigger>
+          <TabsTrigger value="schedules" className="text-xs sm:text-sm py-2 rounded-lg flex items-center justify-center gap-1.5">
+            <Clock className="h-3.5 w-3.5" />
+            <span>Horaires & Shifts</span>
+          </TabsTrigger>
         </TabsList>
 
         <TabsContent value="missions" className="mt-0 focus-visible:outline-none">
@@ -382,6 +387,10 @@ export function MagistereManagerFeatures({ structureId }: { structureId: string 
 
         <TabsContent value="inscriptions" className="mt-0 focus-visible:outline-none">
           <ManagerRegistrationsTab structureId={structureId} onCountChange={setPendingCount} />
+        </TabsContent>
+
+        <TabsContent value="schedules" className="mt-0 focus-visible:outline-none">
+          <MagistereSchedulesTab structureId={structureId} />
         </TabsContent>
       </Tabs>
     </div>

@@ -3568,6 +3568,21 @@ export default function Attendance() {
                   </div>
                 </div>
 
+                {/* PLAGE HORAIRE PRÉVUE */}
+                {Boolean(profile?.work_schedule || todayRecord.scheduled_start) && (
+                  <div className="flex justify-between items-center text-xs py-1 border-b border-border/40">
+                    <span className="text-muted-foreground flex items-center gap-1.5">
+                      <Clock className="h-3.5 w-3.5 text-primary" />
+                      <span>Plage horaire assignée</span>
+                    </span>
+                    <span className="font-semibold text-foreground font-mono">
+                      {profile?.work_schedule
+                        ? `${profile.work_schedule.name} (${profile.work_schedule.work_start.slice(0, 5)} - ${profile.work_schedule.work_end.slice(0, 5)})`
+                        : todayRecord.scheduled_start?.slice(0, 5)}
+                    </span>
+                  </div>
+                )}
+
                 {/* ARRIVAL */}
 
                 <div className="flex justify-between items-center">

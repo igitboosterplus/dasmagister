@@ -81,6 +81,7 @@ interface EmployeeProfile {
   structure_id: string | null;
   service_id: string | null;
   position_id: string | null;
+  work_schedule_id?: string | null;
   is_active: boolean;
   account_status: string;
   created_at: string;
@@ -189,6 +190,12 @@ export default function EmployeeInfo() {
   const [employee, setEmployee] = useState<EmployeeProfile | null>(null);
   const [attendances, setAttendances] = useState<AttendanceRecord[]>([]);
   const [absences, setAbsences] = useState<AbsenceRecord[]>([]);
+  const [employeeSchedule, setEmployeeSchedule] = useState<{
+    id: string;
+    name: string;
+    work_start: string;
+    work_end: string;
+  } | null>(null);
 
   // États UI
   const [loading, setLoading] = useState(true);
@@ -262,6 +269,19 @@ export default function EmployeeInfo() {
       };
 
       setEmployee(normalizedEmp);
+
+      if ((empData as any)?.work_schedule_id) {
+        try {
+          const { data: sData } = await (supabase as any)
+            .from('magistere_work_schedules')
+            .select('id, name, work_start, work_end')
+            .eq('id', (empData as any).work_schedule_id)
+            .maybeSingle();
+          if (sData) setEmployeeSchedule(sData);
+        } catch (e) {
+          console.warn('Erreur chargement horaire:', e);
+        }
+      }
 
       // 2. Historique des pointages
       const { data: attData, error: attError } = await supabase
@@ -603,6 +623,12 @@ export default function EmployeeInfo() {
                       <span className="flex items-center gap-1">
                         <Phone className="h-3.5 w-3.5" />
                         {employee.phone}
+                      </span>
+                    )}
+                    {employeeSchedule && (
+                      <span className="flex items-center gap-1 text-primary font-semibold">
+                        <Clock className="h-3.5 w-3.5" />
+                        Shift : {employeeSchedule.name} ({employeeSchedule.work_start.slice(0, 5)} - {employeeSchedule.work_end.slice(0, 5)})
                       </span>
                     )}
                     <span className="flex items-center gap-1">

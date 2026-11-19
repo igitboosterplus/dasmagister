@@ -13,6 +13,8 @@ import {
 
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
+import { Textarea } from '@/components/ui/textarea';
+import { Label } from '@/components/ui/label';
 
 import {
   Search,
@@ -189,6 +191,10 @@ export default function Employees() {
 
   const [dialogAction, setDialogAction] =
     useState<'deactivate' | 'activate' | null>(null);
+
+  const [rejectDialogOpen, setRejectDialogOpen] = useState(false);
+  const [selectedPendingEmployee, setSelectedPendingEmployee] = useState<EmployeeItem | null>(null);
+  const [rejectReason, setRejectReason] = useState('');
 
   const [dialogOpen, setDialogOpen] =
     useState(false);
@@ -718,15 +724,21 @@ export default function Employees() {
     }
   };
 
-  const handleRejectPending = async (emp: EmployeeItem) => {
-    const reason = window.prompt("Motif du refus de l'inscription :", "Inscription non conforme ou non autorisée.");
-    if (reason === null) return;
+  const openRejectPendingDialog = (emp: EmployeeItem) => {
+    setSelectedPendingEmployee(emp);
+    setRejectReason('');
+    setRejectDialogOpen(true);
+  };
+
+  const handleConfirmRejectPending = async () => {
+    if (!selectedPendingEmployee) return;
 
     try {
       setActionLoading(true);
+      const reason = rejectReason.trim() || 'Inscription non conforme ou non autorisée.';
       const { error: rpcError } = await supabase.rpc('reject_registration', {
-        p_employee_id: emp.id,
-        p_reason: reason || 'Non précisé',
+        p_employee_id: selectedPendingEmployee.id,
+        p_reason: reason,
       });
 
       if (rpcError) {
@@ -736,27 +748,30 @@ export default function Employees() {
           .update({
             account_status: 'rejected',
             is_active: false,
-            rejection_reason: reason || 'Non précisé',
+            rejection_reason: reason,
           })
-          .eq('id', emp.id);
+          .eq('id', selectedPendingEmployee.id);
 
         if (updateError) throw updateError;
 
         await supabase.from('notifications').insert({
-          recipient_employee_id: emp.id,
+          recipient_employee_id: selectedPendingEmployee.id,
           type: 'registration_rejected',
           title: 'Inscription refusée',
-          message: `Votre demande d'inscription a été refusée : ${reason || 'Non précisé'}`,
+          message: `Votre demande d'inscription a été refusée : ${reason}`,
           entity_type: 'employee',
-          entity_id: emp.id,
+          entity_id: selectedPendingEmployee.id,
         });
       }
 
       toast({
         title: 'Inscription refusée',
-        description: 'La décision a été enregistrée et l’utilisateur en a été notifié.',
+        description: 'La décision a été enregistrée et le candidat en a été notifié.',
       });
 
+      setRejectDialogOpen(false);
+      setSelectedPendingEmployee(null);
+      setRejectReason('');
       await fetchEmployees();
     } catch (err: any) {
       console.error('Erreur rejet inscription:', err);
@@ -846,6 +861,7 @@ export default function Employees() {
     role,
     profile?.structure_id,
     showInactive,
+    isRhManager,
   ]);
 
   // ==========================================================
@@ -2019,6 +2035,13 @@ export default function Employees() {
                                             <div className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-600 dark:text-amber-400 bg-amber-500/10 px-1.5 py-0.5 rounded border border-amber-500/20 mt-0.5">
                                               En attente de validation
                                             </div>
+                                          ) : employee.account_status === 'rejected' ? (
+                                            <div
+                                              className="inline-flex items-center gap-1 text-[11px] font-semibold text-rose-600 dark:text-rose-400 bg-rose-500/10 px-1.5 py-0.5 rounded border border-rose-500/20 mt-0.5"
+                                              title={employee.rejection_reason || undefined}
+                                            >
+                                              Inscription refusée
+                                            </div>
                                           ) : !employee.is_active ? (
                                             <div className="text-xs text-destructive mt-0.5">
                                               Compte désactivé
@@ -2194,7 +2217,7 @@ export default function Employees() {
                                                 </DropdownMenuItem>
                                                 <DropdownMenuItem
                                                   className="text-destructive focus:text-destructive font-medium"
-                                                  onClick={() => handleRejectPending(employee)}
+                                                  onClick={() => openRejectPendingDialog(employee)}
                                                 >
                                                   <UserX className="h-4 w-4 mr-2 text-destructive" />
                                                   Refuser l'inscription
@@ -3012,6 +3035,73 @@ export default function Employees() {
 
         </DialogContent>
 
+      </Dialog>
+
+      {/* Dialogue de Refus d'inscription */}
+      <Dialog
+        open={rejectDialogOpen}
+        onOpenChange={(open) => {
+          setRejectDialogOpen(open);
+          if (!open) {
+            setSelectedPendingEmployee(null);
+            setRejectReason('');
+          }
+        }}
+      >
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-rose-600">
+              <UserX className="h-5 w-5" />
+              <span>Refuser l'inscription</span>
+            </DialogTitle>
+            <DialogDescription>
+              Vous êtes sur le point de refuser l'inscription de{' '}
+              <strong>
+                {selectedPendingEmployee?.first_name} {selectedPendingEmployee?.last_name}
+              </strong>
+              . Cette personne sera informée du motif et son accès sera bloqué.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-3 py-2">
+            <Label className="text-xs font-medium text-foreground">
+              Motif du refus (visible par le candidat) :
+            </Label>
+            <Textarea
+              placeholder="Ex : Inscription non conforme, matricule ou profil non reconnu..."
+              value={rejectReason}
+              onChange={(e) => setRejectReason(e.target.value)}
+              rows={3}
+              className="resize-none text-sm"
+            />
+          </div>
+
+          <DialogFooter className="gap-2 sm:gap-0">
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={actionLoading}
+              onClick={() => {
+                setRejectDialogOpen(false);
+                setSelectedPendingEmployee(null);
+                setRejectReason('');
+              }}
+            >
+              Annuler
+            </Button>
+            <Button
+              variant="destructive"
+              size="sm"
+              disabled={actionLoading}
+              onClick={handleConfirmRejectPending}
+            >
+              {actionLoading ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" />
+              ) : null}
+              Confirmer le refus
+            </Button>
+          </DialogFooter>
+        </DialogContent>
       </Dialog>
 
     </DashboardLayout>

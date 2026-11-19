@@ -230,6 +230,12 @@ export default function Dashboardemployee() {
                   {structureName}
                 </span>
               )}
+              {profile?.work_schedule && (
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-500/10 text-blue-700 dark:text-blue-300 border border-blue-500/25">
+                  <Clock className="h-3 w-3" />
+                  <span>Plage : {profile.work_schedule.name} ({profile.work_schedule.work_start.slice(0, 5)} - {profile.work_schedule.work_end.slice(0, 5)})</span>
+                </span>
+              )}
             </div>
             <h1 className="page-title mt-2">
               Bonjour, {profile?.first_name} {profile?.last_name}
@@ -284,6 +290,12 @@ export default function Dashboardemployee() {
                     <p className="text-xs text-muted-foreground flex items-center gap-1.5 pt-0.5">
                       <MapPin className="h-3.5 w-3.5 text-primary" />
                       <span>Site assigné : <strong className="text-foreground">{siteName}</strong></span>
+                    </p>
+                  )}
+                  {profile?.work_schedule && (
+                    <p className="text-xs text-muted-foreground flex items-center gap-1.5 pt-0.5">
+                      <Clock className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
+                      <span>Plage horaire assignée : <strong className="text-foreground">{profile.work_schedule.name}</strong> ({profile.work_schedule.work_start.slice(0, 5)} - {profile.work_schedule.work_end.slice(0, 5)})</span>
                     </p>
                   )}
                 </div>
