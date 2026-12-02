@@ -28,6 +28,7 @@ import {
   Clock,
   FileText,
   Loader2,
+  RotateCcw,
   Send,
 } from 'lucide-react';
 import { format, parseISO } from 'date-fns';
@@ -53,7 +54,7 @@ export function EmployeeCorrectionRequestModal({
   const [date, setDate] = useState<string>(
     defaultDate || format(new Date(), 'yyyy-MM-dd')
   );
-  const [correctionType, setCorrectionType] = useState<'arrival' | 'departure' | 'both'>('both');
+  const [correctionType, setCorrectionType] = useState<'arrival' | 'departure' | 'both' | 'reset_checkout'>('both');
   const [arrivalTime, setArrivalTime] = useState('');
   const [departureTime, setDepartureTime] = useState('');
   const [departureNextDay, setDepartureNextDay] = useState(false);
@@ -159,35 +160,46 @@ export function EmployeeCorrectionRequestModal({
       return;
     }
 
-    if (correctionType !== 'departure' && !arrivalTime) {
-      toast({
-        title: 'Heure d’arrivée requise',
-        description: 'Veuillez saisir l’heure d’arrivée souhaitée.',
-        variant: 'destructive',
-      });
-      return;
-    }
+    if (correctionType === 'reset_checkout') {
+      if (!existingAttendance?.check_in) {
+        toast({
+          title: 'Pointage requis',
+          description: 'Impossible de réinitialiser le départ s’il n’y a aucun pointage d’arrivée pour cette journée.',
+          variant: 'destructive',
+        });
+        return;
+      }
+    } else {
+      if (correctionType !== 'departure' && !arrivalTime) {
+        toast({
+          title: 'Heure d’arrivée requise',
+          description: 'Veuillez saisir l’heure d’arrivée souhaitée.',
+          variant: 'destructive',
+        });
+        return;
+      }
 
-    if (correctionType !== 'arrival' && !departureTime) {
-      toast({
-        title: 'Heure de départ requise',
-        description: 'Veuillez saisir l’heure de départ souhaitée.',
-        variant: 'destructive',
-      });
-      return;
-    }
+      if (correctionType !== 'arrival' && !departureTime) {
+        toast({
+          title: 'Heure de départ requise',
+          description: 'Veuillez saisir l’heure de départ souhaitée.',
+          variant: 'destructive',
+        });
+        return;
+      }
 
-    if (
-      computedCheckIn &&
-      computedCheckOut &&
-      new Date(computedCheckOut) < new Date(computedCheckIn)
-    ) {
-      toast({
-        title: 'Heures incohérentes',
-        description: 'L’heure de départ doit être postérieure à l’arrivée (activez J+1 si horaire de nuit).',
-        variant: 'destructive',
-      });
-      return;
+      if (
+        computedCheckIn &&
+        computedCheckOut &&
+        new Date(computedCheckOut) < new Date(computedCheckIn)
+      ) {
+        toast({
+          title: 'Heures incohérentes',
+          description: 'L’heure de départ doit être postérieure à l’arrivée (activez J+1 si horaire de nuit).',
+          variant: 'destructive',
+        });
+        return;
+      }
     }
 
     if (!reason || reason.trim().length < 5) {
@@ -207,8 +219,8 @@ export function EmployeeCorrectionRequestModal({
         {
           p_attendance_date: date,
           p_correction_type: correctionType,
-          p_requested_check_in: computedCheckIn,
-          p_requested_check_out: computedCheckOut,
+          p_requested_check_in: correctionType === 'reset_checkout' ? null : computedCheckIn,
+          p_requested_check_out: correctionType === 'reset_checkout' ? null : computedCheckOut,
           p_reason: reason.trim(),
         }
       );
@@ -320,47 +332,60 @@ export function EmployeeCorrectionRequestModal({
                 <SelectItem value="both">Arrivée et Sortie</SelectItem>
                 <SelectItem value="arrival">Arrivée uniquement</SelectItem>
                 <SelectItem value="departure">Sortie uniquement</SelectItem>
+                <SelectItem value="reset_checkout">Annuler / Réinitialiser mon départ (repointer)</SelectItem>
               </SelectContent>
             </Select>
           </div>
 
-          {/* Heures demandées */}
-          <div className="grid grid-cols-2 gap-3 p-3 rounded-lg bg-slate-50 border">
-            {correctionType !== 'departure' && (
-              <div className="space-y-1">
-                <Label className="text-xs font-medium">Heure d'arrivée souhaitée *</Label>
-                <Input
-                  type="time"
-                  value={arrivalTime}
-                  onChange={(e) => setArrivalTime(e.target.value)}
-                  className="font-mono"
-                  required={correctionType !== 'departure'}
-                />
+          {/* Heures demandées ou Message d'annulation départ */}
+          {correctionType === 'reset_checkout' ? (
+            <div className="p-3.5 rounded-lg border border-amber-300 bg-amber-50 text-amber-950 text-xs space-y-1.5">
+              <div className="font-semibold flex items-center gap-1.5 text-amber-900">
+                <RotateCcw className="h-4 w-4 text-amber-600" />
+                Demande d'annulation du pointage de départ
               </div>
-            )}
-
-            {correctionType !== 'arrival' && (
-              <div className="space-y-1">
-                <Label className="text-xs font-medium">Heure de sortie souhaitée *</Label>
-                <Input
-                  type="time"
-                  value={departureTime}
-                  onChange={(e) => setDepartureTime(e.target.value)}
-                  className="font-mono"
-                  required={correctionType !== 'arrival'}
-                />
-                <label className="flex items-center gap-1.5 text-xs text-indigo-700 cursor-pointer pt-1">
-                  <input
-                    type="checkbox"
-                    checked={departureNextDay}
-                    onChange={(e) => setDepartureNextDay(e.target.checked)}
-                    className="rounded"
+              <p className="text-amber-800 leading-relaxed">
+                Vous avez pointé votre départ par erreur ? Cette demande permettra à votre responsable d'effacer votre heure de départ (remise à null). Vous pourrez alors <strong>marquer à nouveau votre départ sur l'application</strong> à la fin effective de votre journée.
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-3 p-3 rounded-lg bg-slate-50 border">
+              {correctionType !== 'departure' && (
+                <div className="space-y-1">
+                  <Label className="text-xs font-medium">Heure d'arrivée souhaitée *</Label>
+                  <Input
+                    type="time"
+                    value={arrivalTime}
+                    onChange={(e) => setArrivalTime(e.target.value)}
+                    className="font-mono"
+                    required={correctionType !== 'departure'}
                   />
-                  Sortie J+1 (nuit)
-                </label>
-              </div>
-            )}
-          </div>
+                </div>
+              )}
+
+              {correctionType !== 'arrival' && (
+                <div className="space-y-1">
+                  <Label className="text-xs font-medium">Heure de sortie souhaitée *</Label>
+                  <Input
+                    type="time"
+                    value={departureTime}
+                    onChange={(e) => setDepartureTime(e.target.value)}
+                    className="font-mono"
+                    required={correctionType !== 'arrival'}
+                  />
+                  <label className="flex items-center gap-1.5 text-xs text-indigo-700 cursor-pointer pt-1">
+                    <input
+                      type="checkbox"
+                      checked={departureNextDay}
+                      onChange={(e) => setDepartureNextDay(e.target.checked)}
+                      className="rounded"
+                    />
+                    Sortie J+1 (nuit)
+                  </label>
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Motif obligatoire */}
           <div className="space-y-1.5">

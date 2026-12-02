@@ -59,6 +59,9 @@ import {
 import {
   format,
   differenceInCalendarDays,
+  startOfDay,
+  addDays,
+  getISODay,
   startOfMonth,
   endOfMonth,
   subMonths,
@@ -82,6 +85,8 @@ interface EmployeeProfile {
   service_id: string | null;
   position_id: string | null;
   work_schedule_id?: string | null;
+  site_id?: string | null;
+  deactivated_at?: string | null;
   is_active: boolean;
   account_status: string;
   created_at: string;
@@ -168,6 +173,111 @@ function calculateWorkDuration(
   }
 }
 
+interface SiteScheduleRow {
+  site_id: string;
+  day_of_week: number;
+  is_working_day: boolean;
+}
+
+/**
+ * Calcule le nombre de jours de travail (jours ouvrés) pour un employé sur une période donnée
+ * à partir des plannings configurés de ses sites (lundi à vendredi par défaut).
+ */
+function countWorkingDays(params: {
+  employee: EmployeeProfile | null;
+  attendances: AttendanceRecord[];
+  siteSchedules: SiteScheduleRow[];
+  siteFilter: string;
+  dateInterval: { start: Date; end: Date } | null;
+}): number {
+  const { employee, attendances, siteSchedules, siteFilter, dateInterval } = params;
+  if (!employee) return 0;
+
+  const today = startOfDay(new Date());
+  let employeeStart = today;
+  try {
+    employeeStart = startOfDay(parseISO(employee.created_at));
+  } catch {
+    employeeStart = today;
+  }
+
+  for (const att of attendances) {
+    try {
+      const attDay = startOfDay(parseISO(att.attendance_date));
+      if (isBefore(attDay, employeeStart)) {
+        employeeStart = attDay;
+      }
+    } catch {
+      // ignorer date invalide
+    }
+  }
+
+  let employeeMaxEnd = today;
+  if (!employee.is_active && employee.deactivated_at) {
+    try {
+      const deactivatedDay = startOfDay(parseISO(employee.deactivated_at));
+      if (isBefore(deactivatedDay, employeeMaxEnd)) {
+        employeeMaxEnd = deactivatedDay;
+      }
+    } catch {
+      // ignorer date invalide
+    }
+  }
+
+  const rawStart = dateInterval ? startOfDay(dateInterval.start) : employeeStart;
+  const rawEnd = dateInterval ? startOfDay(dateInterval.end) : employeeMaxEnd;
+
+  const effectiveStart = isAfter(employeeStart, rawStart) ? employeeStart : rawStart;
+  const effectiveEnd = isBefore(employeeMaxEnd, rawEnd) ? employeeMaxEnd : rawEnd;
+
+  if (isAfter(effectiveStart, effectiveEnd)) {
+    return 0;
+  }
+
+  const relevantSiteIds =
+    siteFilter !== 'all'
+      ? [siteFilter]
+      : Array.from(
+          new Set(
+            [
+              employee.site_id,
+              ...(employee.employee_sites
+                ?.filter((es) => es.is_active)
+                .map((es) => es.site_id) || []),
+              ...attendances.map((a) => a.site_id),
+            ].filter((sId): sId is string => Boolean(sId))
+          )
+        );
+
+  const relevantSchedules = siteSchedules.filter((s) =>
+    relevantSiteIds.includes(s.site_id)
+  );
+
+  const workingDows =
+    relevantSchedules.length > 0
+      ? new Set(
+          relevantSchedules
+            .filter((s) => s.is_working_day)
+            .map((s) => s.day_of_week)
+        )
+      : new Set([1, 2, 3, 4, 5]);
+
+  if (workingDows.size === 0) {
+    return 0;
+  }
+
+  let workingDays = 0;
+  let cursor = effectiveStart;
+  while (!isAfter(cursor, effectiveEnd)) {
+    if (workingDows.has(getISODay(cursor))) {
+      workingDays += 1;
+    }
+    cursor = addDays(cursor, 1);
+  }
+
+  return workingDays;
+}
+
 const ABSENCE_TYPE_LABELS: Record<string, string> = {
   paid_leave: 'Congé payé',
   sick_leave: 'Maladie',
@@ -193,6 +303,7 @@ export default function EmployeeInfo() {
   const [employee, setEmployee] = useState<EmployeeProfile | null>(null);
   const [attendances, setAttendances] = useState<AttendanceRecord[]>([]);
   const [absences, setAbsences] = useState<AbsenceRecord[]>([]);
+  const [siteSchedules, setSiteSchedules] = useState<SiteScheduleRow[]>([]);
   const [employeeSchedule, setEmployeeSchedule] = useState<{
     id: string;
     name: string;
@@ -227,6 +338,8 @@ export default function EmployeeInfo() {
           structure_id,
           service_id,
           position_id,
+          site_id,
+          deactivated_at,
           is_active,
           account_status,
           created_at,
@@ -323,6 +436,40 @@ export default function EmployeeInfo() {
       }));
 
       setAttendances(normalizedAttendances);
+
+      // 2b. Horaires de travail des sites (jours ouvrés) pour calcul du taux de présence
+      const relatedSiteIds = Array.from(
+        new Set(
+          [
+            (empData as any)?.site_id,
+            ...(normalizedEmp.employee_sites
+              ?.filter((es) => es.is_active)
+              .map((es) => es.site_id) || []),
+            ...normalizedAttendances.map((a) => a.site_id),
+          ].filter((sId): sId is string => Boolean(sId))
+        )
+      );
+
+      if (relatedSiteIds.length > 0) {
+        try {
+          const { data: schedData, error: schedError } = await supabase
+            .from('site_work_schedules')
+            .select('site_id, day_of_week, is_working_day')
+            .in('site_id', relatedSiteIds);
+
+          if (schedError) {
+            console.warn('Erreur chargement plannings sites:', schedError);
+            setSiteSchedules([]);
+          } else {
+            setSiteSchedules(schedData || []);
+          }
+        } catch (schedErr) {
+          console.warn('Erreur chargement plannings sites:', schedErr);
+          setSiteSchedules([]);
+        }
+      } else {
+        setSiteSchedules([]);
+      }
 
       // 3. Déclarations d'absences
       const { data: absData, error: absError } = await supabase
@@ -433,7 +580,7 @@ export default function EmployeeInfo() {
     const presentRecords = filteredAttendances.filter(
       (a) => a.check_in !== null || a.validation_status === 'present' || a.attendance_status === 'present'
     );
-    const totalPresences = presentRecords.length;
+    const totalPresences = new Set(presentRecords.map((a) => a.attendance_date)).size;
 
     // Retards
     const lateRecords = filteredAttendances.filter(
@@ -484,9 +631,17 @@ export default function EmployeeInfo() {
     const totalAbsencesSomme = approvedAbsenceDays + attendanceAbsentCount;
 
     // 3. Taux d'assiduité / présence
-    const totalWorkingDays = totalPresences + totalAbsencesSomme;
+    const totalWorkingDays = countWorkingDays({
+      employee,
+      attendances,
+      siteSchedules,
+      siteFilter,
+      dateInterval,
+    });
     const attendanceRate =
-      totalWorkingDays > 0 ? ((totalPresences / totalWorkingDays) * 100).toFixed(1) : '100';
+      totalWorkingDays > 0
+        ? Math.min(100, (totalPresences / totalWorkingDays) * 100).toFixed(1)
+        : '0.0';
 
     return {
       totalPresences,
@@ -497,9 +652,10 @@ export default function EmployeeInfo() {
       pendingAbsenceDays,
       attendanceAbsentCount,
       totalAbsencesSomme,
+      totalWorkingDays,
       attendanceRate,
     };
-  }, [filteredAttendances, filteredAbsences]);
+  }, [filteredAttendances, filteredAbsences, employee, attendances, siteSchedules, siteFilter, dateInterval]);
 
   // Liste des sites uniques pour le filtre
   const assignedSites = useMemo(() => {
@@ -846,7 +1002,7 @@ export default function EmployeeInfo() {
                 />
               </div>
               <p className="text-[11px] text-muted-foreground mt-1 text-right">
-                Présences / Total jours comptabilisés
+                {stats.totalPresences} / {stats.totalWorkingDays} jours de travail
               </p>
             </CardContent>
           </Card>

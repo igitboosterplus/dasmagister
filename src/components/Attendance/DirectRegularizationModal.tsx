@@ -30,6 +30,7 @@ import {
   Clock,
   Loader2,
   MapPin,
+  RotateCcw,
   User,
 } from 'lucide-react';
 import { format, parseISO } from 'date-fns';
@@ -97,6 +98,7 @@ export function DirectRegularizationModal({
   // Correction values
   const [modifyArrival, setModifyArrival] = useState(true);
   const [modifyDeparture, setModifyDeparture] = useState(true);
+  const [resetCheckOut, setResetCheckOut] = useState(false);
   const [arrivalTime, setArrivalTime] = useState('');
   const [departureTime, setDepartureTime] = useState('');
   const [departureNextDay, setDepartureNextDay] = useState(false);
@@ -168,6 +170,7 @@ export function DirectRegularizationModal({
     if (!isOpen) {
       // Reset form
       setShowConfirmStep(false);
+      setResetCheckOut(false);
       setReason('');
       setArrivalTime('');
       setDepartureTime('');
@@ -176,6 +179,7 @@ export function DirectRegularizationModal({
     }
 
     if (preselectedRow) {
+      setResetCheckOut(false);
       if (preselectedRow.employee_id) {
         setSelectedEmployeeId(preselectedRow.employee_id);
       }
@@ -281,6 +285,29 @@ export function DirectRegularizationModal({
       return;
     }
 
+    if (resetCheckOut) {
+      if (!existingAttendance?.check_in && (!modifyArrival || !arrivalTime)) {
+        toast({
+          title: 'Arrivée requise',
+          description: 'Impossible de réinitialiser le départ s’il n’existe aucun pointage d’arrivée pour cette journée.',
+          variant: 'destructive',
+        });
+        return;
+      }
+
+      if (!reason || reason.trim().length < 5) {
+        toast({
+          title: 'Motif obligatoire',
+          description: 'Veuillez préciser la raison de la réinitialisation du départ (au moins 5 caractères).',
+          variant: 'destructive',
+        });
+        return;
+      }
+
+      setShowConfirmStep(true);
+      return;
+    }
+
     if (!modifyArrival && !modifyDeparture) {
       toast({
         title: 'Sélectionnez une heure',
@@ -348,9 +375,10 @@ export function DirectRegularizationModal({
           p_employee_id: selectedEmployeeId,
           p_attendance_date: selectedDate,
           p_site_id: targetSite,
-          p_check_in: computedCheckIn,
-          p_check_out: computedCheckOut,
+          p_check_in: modifyArrival && arrivalTime ? computedCheckIn : null,
+          p_check_out: resetCheckOut ? null : (modifyDeparture && departureTime ? computedCheckOut : null),
           p_reason: reason.trim(),
+          p_reset_check_out: resetCheckOut,
         }
       );
 
@@ -511,6 +539,46 @@ export function DirectRegularizationModal({
               </div>
             )}
 
+            {/* Option Annulation / Réinitialisation du départ */}
+            {existingAttendance?.check_out && (
+              <div
+                className={`p-3.5 rounded-lg border transition-all ${
+                  resetCheckOut
+                    ? 'border-amber-400 bg-amber-50/90 text-amber-950 shadow-sm'
+                    : 'border-slate-200 bg-slate-50/80 text-slate-700'
+                }`}
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="space-y-1">
+                    <label
+                      htmlFor="reset-checkout-checkbox"
+                      className="font-semibold text-sm flex items-center gap-1.5 cursor-pointer text-amber-900"
+                    >
+                      <RotateCcw className="h-4 w-4 text-amber-600" />
+                      Réinitialiser le départ (remettre à null)
+                    </label>
+                    <p className="text-xs text-muted-foreground leading-relaxed">
+                      Cochez cette case si l’employé a pointé son départ prématurément ou par erreur. L’heure de départ sera effacée et le pointage redeviendra en cours, lui permettant de <strong>marquer à nouveau son départ sur son application</strong>.
+                    </p>
+                  </div>
+                  <input
+                    id="reset-checkout-checkbox"
+                    type="checkbox"
+                    checked={resetCheckOut}
+                    onChange={(e) => {
+                      const checked = e.target.checked;
+                      setResetCheckOut(checked);
+                      if (checked) {
+                        setModifyDeparture(false);
+                        setDepartureTime('');
+                      }
+                    }}
+                    className="h-5 w-5 rounded border-amber-400 text-amber-600 focus:ring-amber-500 cursor-pointer mt-0.5"
+                  />
+                </div>
+              </div>
+            )}
+
             {/* 2. Sélection des heures */}
             <div className="border rounded-lg p-4 bg-slate-50/60 space-y-4">
               <div className="font-semibold text-sm text-slate-800 flex items-center justify-between">
@@ -545,13 +613,14 @@ export function DirectRegularizationModal({
                 </div>
 
                 {/* Départ */}
-                <div className="space-y-2 p-3 bg-white rounded border shadow-sm">
+                <div className={`space-y-2 p-3 bg-white rounded border shadow-sm ${resetCheckOut ? 'opacity-60 bg-slate-50' : ''}`}>
                   <div className="flex items-center justify-between">
                     <Label className="font-medium text-xs">Heure de sortie</Label>
                     <label className="text-xs flex items-center gap-1 cursor-pointer text-muted-foreground">
                       <input
                         type="checkbox"
-                        checked={modifyDeparture}
+                        checked={modifyDeparture && !resetCheckOut}
+                        disabled={resetCheckOut}
                         onChange={(e) => setModifyDeparture(e.target.checked)}
                         className="rounded"
                       />
@@ -560,12 +629,18 @@ export function DirectRegularizationModal({
                   </div>
                   <Input
                     type="time"
-                    value={departureTime}
+                    value={resetCheckOut ? '' : departureTime}
+                    placeholder={resetCheckOut ? 'Départ remis à null' : undefined}
                     onChange={(e) => setDepartureTime(e.target.value)}
-                    disabled={!modifyDeparture}
+                    disabled={!modifyDeparture || resetCheckOut}
                     className="font-mono text-base"
                   />
-                  {modifyDeparture && (
+                  {resetCheckOut ? (
+                    <p className="text-xs font-semibold text-amber-700 flex items-center gap-1 pt-1">
+                      <RotateCcw className="h-3 w-3" />
+                      Départ effacé (remis à NULL pour permettre à l'employé de repointer).
+                    </p>
+                  ) : modifyDeparture && (
                     <label className="flex items-center gap-1.5 text-xs text-indigo-700 cursor-pointer pt-1">
                       <input
                         type="checkbox"
@@ -644,11 +719,19 @@ export function DirectRegularizationModal({
                   <div className="font-mono font-bold text-green-900">
                     Arrivée : {modifyArrival && arrivalTime ? arrivalTime : 'Inchangée'}
                   </div>
-                  <div className="font-mono font-bold text-green-900">
+                  <div className="font-mono font-bold">
                     Départ :{' '}
-                    {modifyDeparture && departureTime
-                      ? `${departureTime}${departureNextDay ? ' (J+1)' : ''}`
-                      : 'Inchangée'}
+                    {resetCheckOut ? (
+                      <span className="text-amber-700 font-bold inline-flex items-center gap-1">
+                        <RotateCcw className="h-3.5 w-3.5" /> Remis à NULL (Annulé — repointer permis)
+                      </span>
+                    ) : modifyDeparture && departureTime ? (
+                      <span className="text-green-900">
+                        {`${departureTime}${departureNextDay ? ' (J+1)' : ''}`}
+                      </span>
+                    ) : (
+                      <span className="text-slate-600">Inchangé</span>
+                    )}
                   </div>
                 </div>
               </div>

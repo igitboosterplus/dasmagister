@@ -22,7 +22,7 @@ interface EmployeeRequestItem {
   id: string;
   attendance_id: string | null;
   attendance_date: string;
-  correction_type: 'arrival' | 'departure' | 'both';
+  correction_type: 'arrival' | 'departure' | 'both' | 'reset_checkout';
   original_check_in: string | null;
   original_check_out: string | null;
   requested_check_in: string | null;
@@ -212,11 +212,19 @@ export function EmployeeCorrectionRequestsList({
                   </div>
                   <div className="font-mono font-bold text-indigo-950">
                     Départ :{' '}
-                    {item.approved_check_out
-                      ? format(parseISO(item.approved_check_out), 'HH:mm')
-                      : item.requested_check_out
-                      ? format(parseISO(item.requested_check_out), 'HH:mm')
-                      : 'Inchangée'}
+                    {item.correction_type === 'reset_checkout' ? (
+                      <span className="text-amber-700 font-semibold">
+                        {item.status === 'approved'
+                          ? 'Remis à NULL (vous pouvez repointer votre départ)'
+                          : 'Annulation demandée (remise à NULL pour repointer)'}
+                      </span>
+                    ) : item.approved_check_out ? (
+                      format(parseISO(item.approved_check_out), 'HH:mm')
+                    ) : item.requested_check_out ? (
+                      format(parseISO(item.requested_check_out), 'HH:mm')
+                    ) : (
+                      'Inchangée'
+                    )}
                   </div>
                 </div>
               </div>

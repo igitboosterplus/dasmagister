@@ -81,10 +81,19 @@ import { fr } from 'date-fns/locale';
 // TYPES
 // ============================================================
 
+interface WorkSchedule {
+  id: string;
+  name: string;
+  work_start: string;
+  work_end: string;
+  color?: string;
+}
+
 interface Employee {
   id: string;
   first_name: string;
   last_name: string;
+  work_schedule?: WorkSchedule | null;
 }
 
 interface Site {
@@ -113,6 +122,10 @@ interface AttendanceRow {
 
   validation_method: string | null;
   validation_status: string | null;
+
+  late_minutes: number | null;
+  scheduled_start: string | null;
+  scheduled_end: string | null;
 
   client_timestamp: string | null;
   synced_at: string | null;
@@ -196,14 +209,20 @@ const STATUS_LABELS: Record<
 
 const getStatus = (row: AttendanceRow) => {
   const status = row.validation_status || 'valid';
+  const labelObj = STATUS_LABELS[status] || {
+    label: status,
+    className:
+      'bg-muted text-muted-foreground border-border',
+  };
 
-  return (
-    STATUS_LABELS[status] || {
-      label: status,
-      className:
-        'bg-muted text-muted-foreground border-border',
-    }
-  );
+  if (status === 'late' && row.late_minutes && row.late_minutes > 0) {
+    return {
+      label: `En retard (+${row.late_minutes} min)`,
+      className: labelObj.className,
+    };
+  }
+
+  return labelObj;
 };
 
 
@@ -415,13 +434,24 @@ const {
     validation_method,
     validation_status,
 
+    late_minutes,
+    scheduled_start,
+    scheduled_end,
+
     client_timestamp,
     synced_at,
 
     employee:employees!attendances_employee_id_fkey (
       id,
       first_name,
-      last_name
+      last_name,
+      work_schedule:magistere_work_schedules (
+        id,
+        name,
+        work_start,
+        work_end,
+        color
+      )
     ),
 
     site:sites (
@@ -482,6 +512,9 @@ const {
                 check_out_distance_m: null,
                 validation_method: 'mission',
                 validation_status: 'mission',
+                late_minutes: null,
+                scheduled_start: null,
+                scheduled_end: null,
                 client_timestamp: null,
                 synced_at: null,
                 employee: m.employees,
@@ -512,7 +545,7 @@ const {
         setRefreshing(false);
       }
     },
-    [selectedDate]
+    [selectedDate, profile?.structure_id]
   );
 
 
@@ -534,6 +567,7 @@ const {
 
   }, [
     role,
+    isRhManager,
     load,
   ]);
 
@@ -1528,12 +1562,22 @@ const {
                                     )}
                                   </p>
 
-                                  <p className="text-xs text-muted-foreground">
-                                    {row.employee_id.slice(
-                                      0,
-                                      8
+                                  <div className="flex items-center gap-1.5 flex-wrap">
+                                    <p className="text-xs text-muted-foreground">
+                                      {row.employee_id.slice(
+                                        0,
+                                        8
+                                      )}
+                                    </p>
+                                    {row.employee?.work_schedule && (
+                                      <Badge
+                                        variant="outline"
+                                        className="text-[10px] py-0 px-1.5 bg-blue-500/10 text-blue-700 border-blue-200"
+                                      >
+                                        {row.employee.work_schedule.name} ({row.employee.work_schedule.work_start.slice(0, 5)} - {row.employee.work_schedule.work_end.slice(0, 5)})
+                                      </Badge>
                                     )}
-                                  </p>
+                                  </div>
 
                                 </div>
 
@@ -1799,6 +1843,15 @@ const {
                                   'Site non renseigné'}
 
                               </p>
+
+                              {row.employee?.work_schedule && (
+                                <Badge
+                                  variant="outline"
+                                  className="mt-1 text-[10px] py-0 px-1.5 bg-blue-500/10 text-blue-700 border-blue-200"
+                                >
+                                  {row.employee.work_schedule.name} ({row.employee.work_schedule.work_start.slice(0, 5)} - {row.employee.work_schedule.work_end.slice(0, 5)})
+                                </Badge>
+                              )}
 
                             </div>
 

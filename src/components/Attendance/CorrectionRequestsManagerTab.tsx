@@ -48,7 +48,7 @@ export interface CorrectionRequestItem {
   structure_id: string;
   site_id: string | null;
   attendance_date: string;
-  correction_type: 'arrival' | 'departure' | 'both';
+  correction_type: 'arrival' | 'departure' | 'both' | 'reset_checkout';
   original_check_in: string | null;
   original_check_out: string | null;
   requested_check_in: string | null;
@@ -391,6 +391,8 @@ export function CorrectionRequestsManagerTab({
         return 'Sortie uniquement';
       case 'both':
         return 'Arrivée et Sortie';
+      case 'reset_checkout':
+        return 'Réinitialisation départ (repointer)';
       default:
         return type;
     }
@@ -561,9 +563,13 @@ export function CorrectionRequestsManagerTab({
                           </div>
                           <div className="font-mono font-bold text-indigo-950">
                             Départ :{' '}
-                            {item.requested_check_out
-                              ? format(parseISO(item.requested_check_out), 'HH:mm')
-                              : 'Inchangée'}
+                            {item.correction_type === 'reset_checkout' ? (
+                              <span className="text-amber-700 font-semibold">Remise à NULL demandée (repointer permis)</span>
+                            ) : item.requested_check_out ? (
+                              format(parseISO(item.requested_check_out), 'HH:mm')
+                            ) : (
+                              'Inchangée'
+                            )}
                           </div>
                         </div>
                       </div>

@@ -120,8 +120,9 @@ serve(async (req) => {
         });
 
         // Configuration Web Push
+        const wp = (webpush as any)?.default || webpush;
         if (VAPID_PUBLIC_KEY && VAPID_PRIVATE_KEY) {
-            webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY);
+            wp.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY);
         } else {
             console.error(`[Worker ${workerId}] Clés VAPID manquantes !`);
         }
@@ -151,7 +152,7 @@ serve(async (req) => {
                                 }
                             };
 
-                            await webpush.sendNotification(
+                            await wp.sendNotification(
                                 pushSubForAPI,
                                 JSON.stringify(task.payload)
                             );

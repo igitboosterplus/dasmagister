@@ -786,7 +786,7 @@ const [history, setHistory] =
         return [];
       }
 
-      let result: SiteContext[] = [];
+      const result: SiteContext[] = [];
 
       if (isRhManager && profile.structure_id) {
         // Le Responsable RH a accès à tous les sites actifs de sa structure pour son pointage itinérant

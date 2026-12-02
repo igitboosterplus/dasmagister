@@ -412,7 +412,7 @@ export default function ManagerSites() {
         (site: any) => site.id
       );
 
-      let employeeCounts: Record<string, number> = {};
+      const employeeCounts: Record<string, number> = {};
 
       if (siteIds.length > 0) {
 
