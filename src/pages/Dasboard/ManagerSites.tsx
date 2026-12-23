@@ -279,7 +279,7 @@ const formatCoordinate = (value: number | null) =>
 
 export default function ManagerSites() {
 
-  const { role, profile, isRhManager } = useAuth();
+  const { role, profile, isRhManager, isSuperAdmin } = useAuth();
 
   // ----------------------------------------------------------
   // DATA
@@ -682,7 +682,7 @@ export default function ManagerSites() {
 
   useEffect(() => {
 
-    if (role !== 'manager' && !isRhManager) {
+    if (role !== 'manager' && !isRhManager && !isSuperAdmin) {
       setLoading(false);
       return;
     }
@@ -695,7 +695,7 @@ export default function ManagerSites() {
     fetchSites();
     fetchCities();
 
-  }, [role, profile?.structure_id, isRhManager]);
+  }, [role, isSuperAdmin, profile?.structure_id, isRhManager]);
 
 
   // ==========================================================
@@ -1740,7 +1740,7 @@ export default function ManagerSites() {
   // ACCESS GUARDS
   // ==========================================================
 
-  if (role !== 'manager' && !isRhManager) {
+  if (role !== 'manager' && !isRhManager && !isSuperAdmin) {
 
     return (
       <DashboardLayout>

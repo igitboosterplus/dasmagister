@@ -11,6 +11,8 @@ import { User, Session } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
 import { Database } from '@/integrations/supabase/types';
 import { PushNotificationService } from '@/services/pushNotifications';
+import { useLocation } from 'react-router-dom'
+import { useQuery } from '@tanstack/react-query'
 
 export type AppRole =
   Database['public']['Enums']['employee_role'];
@@ -53,6 +55,7 @@ interface AuthContextType {
   profile: Employee | null;
   role: AppRole | null;
   isRhManager: boolean;
+  isSuperAdmin: boolean;
   isManagerOrRh: boolean;
   loading: boolean;
 
@@ -755,7 +758,10 @@ export function AuthProvider({
   };
 
   const normalizedPos = (profile?.position_name || '').toLowerCase().trim();
-  const isRhManager = Boolean(
+  const isSuperAdmin = Boolean(role === 'admin' && profile?.is_active &&
+    profile.account_status === 'active' && profile.auth_user_id === user?.id &&
+    user?.app_metadata?.sygopia_super_admin === true)
+  const isRhManager = role !== 'admin' && Boolean(
     normalizedPos === 'responsable rh' ||
     normalizedPos === 'rh responsable' ||
     normalizedPos.includes('responsable rh') ||
@@ -778,6 +784,7 @@ export function AuthProvider({
         role,
         isRhManager,
         isManagerOrRh,
+        isSuperAdmin,
         loading,
         signIn,
         signUp,
@@ -785,9 +792,38 @@ export function AuthProvider({
         refreshProfile,
       }}
     >
-      {children}
+      {isSuperAdmin ? <AdminScope key={user?.id}>{children}</AdminScope> : children}
     </AuthContext.Provider>
   );
+}
+
+function AdminScope({children}:{children:ReactNode}) {
+  const auth=useAuth()
+  const {pathname}=useLocation()
+  const [selected,setSelected]=useState('')
+  const {data:structures=[]}=useQuery({
+    queryKey:['admin-structures',auth.user?.id],
+    queryFn:async()=>{
+      const {data,error}=await supabase.from('structures').select('id,name,code').order('name')
+      if(error)throw error
+      return data
+    }
+  })
+  const fixed=pathname==='/dassarl'?'das-sarl':pathname==='/magistere'?'magistere':''
+  const selectable=['/manager/sites','/manager/attendance','/dashboard/manager','/reports/manager','/reports/admin'].includes(pathname)
+  if(!fixed && !selectable)return <>{children}</>
+  const org=structures.find(s=>fixed?s.code?.toLowerCase()===fixed:s.id===(selected||auth.profile?.structure_id))
+  if(fixed && !org)return <div className="p-8">Chargement de la structure… <a href="/dashboard">Retour au tableau de bord</a></div>
+  const profile=org && auth.profile?{...auth.profile,structure_id:org.id,structure_name:org.name}:auth.profile
+  return <AuthContext.Provider key={profile?.structure_id} value={{...auth,profile}}>
+    {selectable && <label className="flex items-center justify-center gap-3 bg-slate-100 p-2 text-sm text-slate-900">
+      Structure de gestion
+      <select className="rounded border bg-white p-1" value={profile?.structure_id||''} onChange={e=>setSelected(e.target.value)}>
+        {structures.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}
+      </select>
+    </label>}
+    {children}
+  </AuthContext.Provider>
 }
 
 export function useAuth() {

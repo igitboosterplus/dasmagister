@@ -107,7 +107,7 @@ const navItems: NavItem[] = [
 ];
 
 export default function AppSidebar() {
-  const { profile, role, isRhManager, signOut } = useAuth();
+  const { profile, role, isRhManager, isSuperAdmin, signOut } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -177,6 +177,7 @@ export default function AppSidebar() {
   }, [profile?.id, profile?.structure_id, role]);
 
   const filteredItems = navItems.filter((item) => {
+    if (isSuperAdmin) return true
     // Si l'utilisateur est Responsable RH, il a les pouvoirs du manager et pointe également
     if (isRhManager) {
       if (item.path === '/attendance') return true;
@@ -199,9 +200,14 @@ export default function AppSidebar() {
   });
 
   const mainNavItems = filteredItems.filter((i) => !i.isSpace);
+  if (isSuperAdmin) mainNavItems.push(
+    {label:'Tableau manager',path:'/dashboard/manager',roles:['admin'],icon:LayoutDashboard},
+    {label:'Tableau employé',path:'/dashboard/employee',roles:['admin'],icon:LayoutDashboard}
+  )
   const spaceNavItems = filteredItems.filter((i) => i.isSpace);
 
   const getRoleBadge = (r: string | null) => {
+    if (isSuperAdmin) return 'Super administrateur'
     if (isRhManager) return 'Responsable RH (Manager)';
     const labels: Record<string, string> = {
       admin: 'Administrateur',
@@ -216,7 +222,7 @@ export default function AppSidebar() {
 
   const renderNavButton = (item: NavItem) => {
     const isActive = location.pathname === item.path ||
-      (item.path === '/dashboard' && location.pathname.startsWith('/dashboard'));
+      (item.path === '/dashboard' && (isSuperAdmin ? location.pathname === '/dashboard/admin' : location.pathname.startsWith('/dashboard')));
 
     return (
       <button
@@ -238,7 +244,9 @@ export default function AppSidebar() {
               isActive ? 'text-sidebar-primary' : 'text-sidebar-foreground/60 group-hover:text-sidebar-foreground'
             }`}
           />
-          <span className="truncate">{item.label}</span>
+          <span className="truncate">{item.path==='/settings'?'Paramètres':isSuperAdmin ? ({
+            '/reports/admin':'Rapports généraux','/reports/manager':'Rapports manager','/reports/employer':'Mes rapports'
+          } as Record<string,string>)[item.path] || item.label : item.label}</span>
         </div>
         {isActive && (
           <ChevronRight className="h-3.5 w-3.5 text-sidebar-primary/70 shrink-0" />

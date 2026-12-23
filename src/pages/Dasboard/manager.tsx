@@ -59,7 +59,7 @@ interface Structure {
 }
 
 export default function DashboardManager() {
-  const { role, profile, isRhManager } = useAuth();
+  const { role, profile, isRhManager, isSuperAdmin } = useAuth();
   const { toast } = useToast();
   const navigate = useNavigate();
 
@@ -84,7 +84,7 @@ export default function DashboardManager() {
   const [rejectReason, setRejectReason] = useState('');
 
   const fetchDashboard = async () => {
-    if ((role !== 'manager' && !isRhManager) || !profile?.structure_id) {
+    if ((role !== 'manager' && !isRhManager && !isSuperAdmin) || !profile?.structure_id) {
       setLoading(false);
       return;
     }
@@ -223,7 +223,7 @@ export default function DashboardManager() {
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [role, profile?.structure_id, isRhManager, fetchPendingRegistrations]);
+  }, [role, isSuperAdmin, profile?.structure_id, isRhManager, fetchPendingRegistrations]);
 
   const handleManualRefresh = () => {
     setRefreshing(true);

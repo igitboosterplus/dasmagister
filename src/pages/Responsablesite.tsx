@@ -86,7 +86,24 @@ function getLocalDate(): string {
 }
 
 export default function ResponsableSite() {
-  const { profile, role } = useAuth();
+  const {isSuperAdmin}=useAuth()
+  const [selected,setSelected]=useState('')
+  const [sites,setSites]=useState<{id:string,name:string}[]>([])
+  useEffect(()=>{
+    if(isSuperAdmin)void supabase.from('sites').select('id,name').order('name').then(({data})=>setSites(data||[]))
+  },[isSuperAdmin])
+  const siteId=isSuperAdmin?(selected||sites[0]?.id):undefined
+  return <SiteView key={siteId} adminSite={siteId} chooser={isSuperAdmin && (
+    <label className="block p-3">Site à consulter
+      <select className="ml-3 border rounded bg-background p-2" value={siteId||''} onChange={e=>setSelected(e.target.value)}>
+        {sites.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}
+      </select>
+    </label>
+  )}/>
+}
+
+function SiteView({adminSite,chooser}:{adminSite?:string,chooser:React.ReactNode}) {
+  const { profile, role, isSuperAdmin } = useAuth();
 
   const [site, setSite] = useState<Site | null>(null);
   const [employees, setEmployees] = useState<Employee[]>([]);
@@ -162,7 +179,7 @@ export default function ResponsableSite() {
       /*
        * Aucun site responsable.
        */
-      if (!responsibleAssignment?.site_id) {
+      if (!adminSite && !responsibleAssignment?.site_id) {
         setSite(null);
         setEmployees([]);
         setAttendances([]);
@@ -170,7 +187,7 @@ export default function ResponsableSite() {
         return;
       }
 
-      const siteId = responsibleAssignment.site_id;
+      const siteId = adminSite || responsibleAssignment!.site_id;
 
       /*
        * ========================================================
@@ -522,7 +539,7 @@ export default function ResponsableSite() {
       setAttendances([]);
       setAbsences([]);
     }
-  }, [profile?.id, selectedDate]);
+  }, [profile?.id, selectedDate, adminSite]);
 
   /*
    * ============================================================
@@ -770,9 +787,9 @@ export default function ResponsableSite() {
    * ============================================================
    */
 
-  if (role !== 'employee') {
+  if (role !== 'employee' && !isSuperAdmin) {
     return (
-      <DashboardLayout>
+      <DashboardLayout>{chooser}
         <div className="p-6">
           <div className="rounded-xl border bg-card p-6">
             Cette interface est réservée
@@ -791,7 +808,7 @@ export default function ResponsableSite() {
 
   if (loading && !site) {
     return (
-      <DashboardLayout>
+      <DashboardLayout>{chooser}
         <div className="flex min-h-[400px] items-center justify-center">
           <Loader2 className="h-8 w-8 animate-spin" />
         </div>
@@ -807,7 +824,7 @@ export default function ResponsableSite() {
 
   if (error) {
     return (
-      <DashboardLayout>
+      <DashboardLayout>{chooser}
         <div className="p-6">
           <div className="rounded-xl border border-red-200 bg-red-50 p-6 text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-300">
 
@@ -850,7 +867,7 @@ export default function ResponsableSite() {
 
   if (!site) {
     return (
-      <DashboardLayout>
+      <DashboardLayout>{chooser}
         <div className="p-6">
           <div className="rounded-xl border bg-card p-8 text-center">
 
@@ -878,7 +895,7 @@ export default function ResponsableSite() {
    */
 
   return (
-    <DashboardLayout>
+    <DashboardLayout>{chooser}
       <div className="space-y-6 p-6">
 
         {/* =====================================================

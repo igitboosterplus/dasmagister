@@ -12,7 +12,7 @@ export default function AttendanceExport() {
   const [[start,end], setDates] = useState(() => period('month',today))
   const [busy,setBusy] = useState(false)
   const [error,setError] = useState('')
-  const team = role === 'admin'
+  const team = role === 'admin' && window.location.pathname !== '/reports/employer'
   if (!profile?.structure_id || !role) return null
   const invalid = !start || !end || start > end || end > today
 

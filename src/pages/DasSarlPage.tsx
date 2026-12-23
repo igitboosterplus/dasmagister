@@ -4,7 +4,7 @@ import { DasSarlManagerFeatures } from '@/components/DasSarl/DasSarlManagerFeatu
 import { DasSarlEmployeeFeatures } from '@/components/DasSarl/DasSarlEmployeeFeatures';
 
 export default function DasSarlPage() {
-    const { profile, role } = useAuth();
+    const { profile, role, isSuperAdmin } = useAuth();
 
     if (!profile?.structure_id) {
         return (
@@ -26,7 +26,7 @@ export default function DasSarlPage() {
                     </p>
                 </div>
 
-                {role === 'manager' ? (
+                {role === 'manager' || isSuperAdmin ? (
                     <DasSarlManagerFeatures structureId={profile.structure_id} />
                 ) : (
                     <DasSarlEmployeeFeatures employeeId={profile.id} structureId={profile.structure_id} />
