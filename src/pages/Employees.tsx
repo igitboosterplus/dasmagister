@@ -25,6 +25,7 @@ import {
   Briefcase,
   UserCog,
   Pencil,
+  KeyRound,
   UserX,
   UserCheck,
   MoreHorizontal,
@@ -127,7 +128,10 @@ interface PositionItem {
 // ============================================================
 
 export default function Employees() {
-  const { role, profile, isRhManager } = useAuth();
+  const { role, profile, isRhManager, isSuperAdmin } = useAuth();
+  const [passwordTarget,setPasswordTarget] = useState<EmployeeItem|null>(null);
+  const [changingPassword,setChangingPassword] = useState(false);
+  const [passwordError,setPasswordError] = useState('');
   const { toast } = useToast();
   const navigate = useNavigate();
 
@@ -1758,6 +1762,55 @@ export default function Employees() {
 
   return (
     <DashboardLayout>
+      <Dialog open={!!passwordTarget} onOpenChange={open=>{
+        if (!open && !changingPassword) setPasswordTarget(null)
+      }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Changer le mot de passe</DialogTitle>
+            <DialogDescription>
+              {passwordTarget?.first_name} {passwordTarget?.last_name} · {passwordTarget?.structure_name}
+              <br/>Le nouveau mot de passe remplacera immédiatement l’ancien. Communiquez-le au salarié par un canal privé.
+            </DialogDescription>
+          </DialogHeader>
+          <form className="space-y-4" onSubmit={async e=>{
+            e.preventDefault()
+            if (!passwordTarget || changingPassword) return
+            const values = new FormData(e.currentTarget)
+            const password = String(values.get('password') || '')
+            if (password.trim().length < 12 || new TextEncoder().encode(password).length > 72)
+              return setPasswordError('Utilisez au moins 12 caractères et au maximum 72 octets.')
+            if (password !== values.get('confirm')) return setPasswordError('Les mots de passe ne correspondent pas.')
+            setChangingPassword(true)
+            setPasswordError('')
+            try {
+              const {error,data} = await supabase.functions.invoke('admin-password',{
+                body:{employeeId:passwordTarget.id,password}
+              })
+              if (error || data?.message !== 'Mot de passe modifié.') {
+                const response = error?.context
+                const detail = response instanceof Response ? await response.json().catch(()=>null) : null
+                setPasswordError(detail?.message || 'Service de changement de mot de passe indisponible.')
+                return
+              }
+              setPasswordTarget(null)
+              toast({title:'Mot de passe modifié',description:passwordTarget.first_name+' '+passwordTarget.last_name})
+            } catch {
+              setPasswordError('Impossible de confirmer la modification. Vérifiez votre connexion.')
+            } finally {setChangingPassword(false)}
+          }}>
+            <Label htmlFor="staff-password">Nouveau mot de passe (12 caractères minimum)</Label>
+            <Input id="staff-password" type="password" name="password" autoComplete="new-password" required minLength={12} disabled={changingPassword}/>
+            <Label htmlFor="staff-confirm">Confirmer le mot de passe</Label>
+            <Input id="staff-confirm" type="password" name="confirm" autoComplete="new-password" required disabled={changingPassword}/>
+            {passwordError && <p role="alert" className="text-sm text-destructive">{passwordError}</p>}
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button type="button" variant="outline" disabled={changingPassword} onClick={()=>setPasswordTarget(null)}>Annuler</Button>
+              <Button type="submit" disabled={changingPassword}>{changingPassword?'Modification…':'Changer le mot de passe'}</Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
       <div className="animate-fade-in">
 
         {/* ==================================================
@@ -2204,6 +2257,16 @@ export default function Employees() {
                                               <Pencil className="h-4 w-4 mr-2" />
                                               Modifier
                                             </DropdownMenuItem>
+                                            {role==='admin' && employee.id!==profile?.id &&
+                                              employee.is_active && employee.account_status==='active' &&
+                                              (isSuperAdmin || employee.structure_id===profile?.structure_id) &&
+                                              <DropdownMenuItem onSelect={()=>{
+                                                setPasswordError('')
+                                                setPasswordTarget(employee)
+                                              }}>
+                                                <KeyRound className="h-4 w-4 mr-2"/>
+                                                Changer le mot de passe
+                                              </DropdownMenuItem>}
 
                                             {employee.account_status === 'pending' && (
                                               <>
