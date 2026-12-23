@@ -47,6 +47,7 @@ export interface Employee {
   created_at: string;
   position_name?: string | null;
   structure_name?: string | null;
+  structure_code?: string | null;
 }
 
 interface AuthContextType {
@@ -205,7 +206,8 @@ export function AuthProvider({
             ),
             structures (
               id,
-              name
+              name,
+              code
             )
           `)
           .eq('auth_user_id', userId)
@@ -248,6 +250,7 @@ export function AuthProvider({
           ...raw,
           position_name: posName ?? null,
           structure_name: structName ?? null,
+          structure_code: (Array.isArray(raw.structures) ? raw.structures[0] : raw.structures)?.code ?? null,
           work_schedule: workSchedule,
         } as Employee);
       }
@@ -814,7 +817,7 @@ function AdminScope({children}:{children:ReactNode}) {
   if(!fixed && !selectable)return <>{children}</>
   const org=structures.find(s=>fixed?s.code?.toLowerCase()===fixed:s.id===(selected||auth.profile?.structure_id))
   if(fixed && !org)return <div className="p-8">Chargement de la structure… <a href="/dashboard">Retour au tableau de bord</a></div>
-  const profile=org && auth.profile?{...auth.profile,structure_id:org.id,structure_name:org.name}:auth.profile
+  const profile=org && auth.profile?{...auth.profile,structure_id:org.id,structure_name:org.name,structure_code:org.code}:auth.profile
   return <AuthContext.Provider key={profile?.structure_id} value={{...auth,profile}}>
     {selectable && <label className="flex items-center justify-center gap-3 bg-slate-100 p-2 text-sm text-slate-900">
       Structure de gestion

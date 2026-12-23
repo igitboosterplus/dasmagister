@@ -72,6 +72,7 @@ import {
   Users,
   AlertTriangle,
   Store,
+  Building2,
   Warehouse,
   Navigation,
   Wifi,
@@ -94,7 +95,7 @@ interface City {
 interface Site {
   id: string;
   name: string;
-  type: 'magasin' | 'cave';
+  type: 'magasin' | 'cave' | 'bureau';
 
   structure_id: string;
   city_id: string;
@@ -141,7 +142,7 @@ interface SiteEmployee {
 
 interface SiteFormValues {
   name: string;
-  type: 'magasin' | 'cave';
+  type: 'magasin' | 'cave' | 'bureau';
 
   city_id: string;
 
@@ -257,9 +258,10 @@ const formatTime = (value: string | null | undefined) => {
 };
 
 const typeLabel = (type: string) =>
-  type === 'magasin' ? 'Magasin' : 'Cave';
+  type === 'magasin' ? 'Magasin' : type === 'bureau' ? 'Bureau' : 'Cave';
 
 const TypeIcon = ({ type }: { type: string }) =>
+  type === 'bureau' ? <Building2 className="h-4 w-4" /> :
   type === 'magasin'
     ? <Store className="h-4 w-4" />
     : <Warehouse className="h-4 w-4" />;
@@ -280,6 +282,10 @@ const formatCoordinate = (value: number | null) =>
 export default function ManagerSites() {
 
   const { role, profile, isRhManager, isSuperAdmin } = useAuth();
+  const code = profile?.structure_code?.trim().toLowerCase();
+  const siteTypes: SiteFormValues['type'][] = code === 'magistere'
+    ? ['cave', 'bureau']
+    : code === 'das-sarl' ? ['magasin', 'bureau'] : ['magasin', 'cave'];
 
   // ----------------------------------------------------------
   // DATA
@@ -815,6 +821,9 @@ export default function ManagerSites() {
       Record<keyof SiteFormValues, string>
     > = {};
 
+    if (!siteTypes.includes(formValues.type) && selectedSite?.type !== formValues.type) {
+      errors.type = 'Choisissez un type autorisé pour cette structure.';
+    }
     // Name
     if (!formValues.name.trim()) {
       errors.name =
@@ -1090,7 +1099,7 @@ export default function ManagerSites() {
 
     setSelectedSite(null);
 
-    setFormValues(EMPTY_FORM);
+    setFormValues({...EMPTY_FORM, type: siteTypes[0]});
 
     setFormErrors({});
 
@@ -2528,7 +2537,7 @@ export default function ManagerSites() {
 
                     <Input
                       id="site-name"
-                      placeholder="Ex : Magasin Centre-Ville"
+                      placeholder={`Ex : ${typeLabel(formValues.type)} Centre-Ville`}
                       value={formValues.name}
                       onChange={(e) =>
                         updateField(
@@ -2560,30 +2569,25 @@ export default function ManagerSites() {
                       onValueChange={(value) =>
                         updateField(
                           'type',
-                          value as
-                          | 'magasin'
-                          | 'cave'
+                          value as SiteFormValues['type']
                         )
                       }
                     >
 
                       <SelectTrigger>
-                        <SelectValue />
+                        <SelectValue>{typeLabel(formValues.type)}</SelectValue>
                       </SelectTrigger>
 
                       <SelectContent>
 
-                        <SelectItem value="magasin">
-                          Magasin
-                        </SelectItem>
-
-                        <SelectItem value="cave">
-                          Cave
-                        </SelectItem>
+                        {siteTypes.map(type => (
+                          <SelectItem key={type} value={type}>{typeLabel(type)}</SelectItem>
+                        ))}
 
                       </SelectContent>
 
                     </Select>
+                    {formErrors.type && <p className="text-sm text-destructive">{formErrors.type}</p>}
 
                   </div>
 
