@@ -3,7 +3,8 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <!-- TODO: Set the document title to the name of your application -->
+    <link rel="icon" href="/favicon.ico" />
+    <link rel="apple-touch-icon" href="/pwa-192x192.png" />
     <title>Sygopia_DAS-Magister</title>
     <meta name="description" content="Outils de suivie des presences et rapports" />
     <meta name="author" content="digitbooster" />
@@ -28,6 +29,12 @@
       });
     </script>
     <div id="root"></div>
+    <script>
+      if (location.protocol === 'file:') {
+        document.getElementById('root').textContent =
+          'Pour ouvrir Sygopia, double-cliquez sur Lancer-Sygopia.cmd dans le dossier du projet et laissez la fenêtre ouverte.';
+      }
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

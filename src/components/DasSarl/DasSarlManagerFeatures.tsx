@@ -113,6 +113,7 @@ export function DasSarlManagerFeatures({ structureId }: { structureId: string })
 // ============================================================
 // TAB 1 : MISSIONS
 // ============================================================
+import { MissionReport } from './EmployeeMissionsTab'
 function ManagerMissionsTab({ structureId }: { structureId: string }) {
   const { profile } = useAuth();
   const { toast } = useToast();
@@ -156,18 +157,7 @@ function ManagerMissionsTab({ structureId }: { structureId: string }) {
       const { data: m, error: mError } = await supabase
         .from('missions')
         .select(`
-          id,
-          structure_id,
-          employee_id,
-          title,
-          description,
-          location,
-          planned_start,
-          planned_end,
-          started_at,
-          completed_at,
-          status,
-          created_at,
+          *,
           employees!missions_employee_id_fkey (
             first_name,
             last_name
@@ -425,6 +415,9 @@ function ManagerMissionsTab({ structureId }: { structureId: string }) {
                         {m.title}
                       </h4>
                       {getMissionStatusBadge(m.status)}
+                      {m.personal_initiative && <Badge>Initiative personnelle</Badge>}
+                      {m.return_expected!=null && <span className="text-xs">{m.returned_at?'Retour déclaré':m.return_expected?'Retour attendu':'Sans retour prévu'}</span>}
+                      {m.report_submitted_at ? <MissionReport mission={m}/> : m.status==='completed' && m.return_expected!=null && <span>Rapport attendu</span>}
                     </div>
 
                     {m.description && (

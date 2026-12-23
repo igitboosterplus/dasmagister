@@ -1,3 +1,4 @@
+import AttendanceExport from './AttendanceExport'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import DashboardLayout from '@/components/DashboardLayout'
@@ -1678,6 +1679,7 @@ export default function ManagerReportsPage() {
     <DashboardLayout>
       <div className="mx-auto w-full max-w-7xl space-y-6 p-4 md:p-6">
 
+        <AttendanceExport />
         {/* FEEDBACK */}
 
         {feedback && (

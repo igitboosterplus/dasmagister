@@ -7,7 +7,6 @@ import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2, Mail, ArrowLeft } from 'lucide-react';
-import guimsLogo from '@/assets/guims-logo.png';
 
 export default function ForgotPassword() {
     const [email, setEmail] = useState('');
@@ -55,7 +54,7 @@ export default function ForgotPassword() {
             <Card className="w-full max-w-md animate-fade-in border-0 shadow-xl">
                 <CardHeader className="text-center pb-2">
                     <div className="flex flex-col items-center mb-4">
-                        <img src={guimsLogo} alt="Guims Group" className="w-16 h-16 mb-2" />
+                        <img src="/pwa-192x192.png" alt="Sygopia" className="w-16 h-16 mb-2" />
                         <span className="font-display text-xl font-bold text-primary">
                             Das-Sarl / MAGISTERE
                         </span>

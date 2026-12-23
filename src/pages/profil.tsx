@@ -144,6 +144,7 @@ export default function Profile() {
   const {
     profile,
     role: authRole,
+    refreshProfile,
   } = useAuth();
 
 
@@ -741,6 +742,11 @@ export default function Profile() {
     const cleanPhone =
       phone.trim();
 
+    if (cleanPhone && !/^\+?(?:[ .-]*[0-9]){7,15}$/.test(cleanPhone)) {
+      setError('Saisissez un numéro de téléphone de 7 à 15 chiffres.');
+      return;
+    }
+
 
     if (!cleanFirstName) {
 
@@ -852,6 +858,7 @@ export default function Profile() {
         setPhone(
           updatedEmployee.phone || ''
         );
+        await refreshProfile();
 
       }
 
@@ -1459,6 +1466,10 @@ export default function Profile() {
 
                     <Input
                       id="phone"
+                      type="tel"
+                      autoComplete="tel"
+                      maxLength={30}
+                      autoFocus={window.location.hash === '#phone'}
                       value={phone}
                       onChange={(e) =>
                         setPhone(

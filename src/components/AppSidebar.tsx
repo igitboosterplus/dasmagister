@@ -13,7 +13,6 @@ import {
   Building2,
   ChevronRight,
 } from 'lucide-react';
-import guimsLogo from '@/assets/guims-logo.png';
 import { supabase } from '@/integrations/supabase/client';
 
 interface NavItem {
@@ -254,8 +253,8 @@ export default function AppSidebar() {
       <div className="flex items-center gap-3 px-5 py-4 border-b border-sidebar-border/80 bg-sidebar-accent/20">
         <div className="relative flex items-center justify-center p-1 rounded-lg bg-sidebar-accent/40 border border-sidebar-border">
           <img
-            src={guimsLogo}
-            alt="Guims Group"
+            src="/pwa-192x192.png"
+            alt="Sygopia"
             className="w-8 h-8 object-contain"
           />
         </div>

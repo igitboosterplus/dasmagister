@@ -903,6 +903,14 @@ export type Database = {
           structure_id: string
           title: string
           updated_at: string
+          personal_initiative: boolean
+          return_expected: boolean | null
+          shift_ends_at: string | null
+          return_decided_at: string | null
+          returned_at: string | null
+          report_path: string | null
+          report_text: string | null
+          report_submitted_at: string | null
         }
         Insert: {
           completed_at?: string | null
@@ -2054,6 +2062,7 @@ export type Database = {
         Args: { p_site_id: string }
         Returns: boolean
       }
+      record_mission_event: { Args: { action_name: string; payload: Json }; Returns: string }
       start_mission: {
         Args: {
           p_lat?: number | null

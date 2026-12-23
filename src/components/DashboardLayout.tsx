@@ -18,7 +18,6 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
-import guimsLogo from '@/assets/guims-logo.png';
 import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
 
@@ -68,8 +67,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           <div className="relative flex items-center justify-center">
             <div className="absolute h-16 w-16 rounded-full bg-primary/20 animate-ping" />
             <img
-              src={guimsLogo}
-              alt="DasMAGISTER"
+              src="/pwa-192x192.png"
+              alt="Sygopia"
               className="h-12 w-12 relative z-10 drop-shadow"
             />
           </div>
@@ -265,7 +264,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         {/* Mobile Header */}
         <header className="md:hidden glass-header flex items-center justify-between px-4 py-3 sticky top-0 z-20">
           <div className="flex items-center gap-2.5">
-            <img src={guimsLogo} alt="Logo" className="w-7 h-7" />
+            <img src="/pwa-192x192.png" alt="Sygopia" className="w-7 h-7" />
             <div>
               <h2 className="font-display font-bold text-base leading-tight">
                 DasMAGISTER
@@ -306,6 +305,18 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         {/* Main Content Area */}
         <div className="flex-1 overflow-y-auto p-4 md:p-6 lg:p-8">
           <div className="max-w-7xl mx-auto w-full">
+            {profile && !profile.phone?.trim() && (
+              <div role="status" className="mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
+                <AlertCircle className="h-5 w-5" aria-hidden="true" />
+                <span className="flex-1">Ajoutez votre numéro de téléphone pour mettre à jour votre profil.</span>
+                <button type="button" className="font-semibold underline underline-offset-4"
+                  onClick={() => location.pathname === '/profile'
+                    ? document.getElementById('phone')?.focus()
+                    : navigate('/profile#phone')}>
+                  Ajouter mon numéro
+                </button>
+              </div>
+            )}
             {children}
           </div>
         </div>

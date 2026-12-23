@@ -1,3 +1,5 @@
+import { EmployeeMissionsTab } from './EmployeeMissionsTab'
+export { EmployeeMissionsTab }
 import { useState, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -36,108 +38,6 @@ export function DasSarlEmployeeFeatures({ employeeId, structureId }: { employeeI
                     <EmployeeAbsencesTab employeeId={employeeId} structureId={structureId} />
                 </TabsContent>
             </Tabs>
-        </div>
-    );
-}
-
-export function EmployeeMissionsTab({ employeeId }: { employeeId: string }) {
-    const [missions, setMissions] = useState<any[]>([]);
-    const { toast } = useToast();
-
-    const loadData = async () => {
-        const { data: m, error } = await supabase.from('missions')
-            .select('*')
-            .eq('employee_id', employeeId)
-            .order('planned_start', { ascending: false });
-        if (!error && m) setMissions(m);
-    };
-
-    useEffect(() => { loadData(); }, [employeeId]);
-
-    const handleStart = async (id: string) => {
-        if (!navigator.geolocation) {
-            toast({ title: 'Erreur', description: 'Géolocalisation non supportée', variant: 'destructive' });
-            return;
-        }
-
-        navigator.geolocation.getCurrentPosition(
-            async (pos) => {
-                const { latitude, longitude } = pos.coords;
-                const { error } = await supabase.rpc('start_mission', { p_mission_id: id, p_lat: latitude, p_lon: longitude });
-                if (error) {
-                    toast({ title: 'Erreur', description: error.message, variant: 'destructive' });
-                } else {
-                    toast({ title: 'Succès', description: 'Mission démarrée (Position enregistrée) !' });
-                    loadData();
-                }
-            },
-            (err) => {
-                toast({ title: 'Erreur GPS', description: 'Localisation requise pour le pointage.', variant: 'destructive' });
-            }
-        );
-    };
-
-    const handleComplete = async (id: string) => {
-        if (!navigator.geolocation) {
-            toast({ title: 'Erreur', description: 'Géolocalisation non supportée', variant: 'destructive' });
-            return;
-        }
-
-        navigator.geolocation.getCurrentPosition(
-            async (pos) => {
-                const { latitude, longitude } = pos.coords;
-                const { error } = await supabase.rpc('complete_mission', { p_mission_id: id, p_lat: latitude, p_lon: longitude });
-                if (error) {
-                    toast({ title: 'Erreur', description: error.message, variant: 'destructive' });
-                } else {
-                    toast({ title: 'Succès', description: 'Mission terminée (Position enregistrée) !' });
-                    loadData();
-                }
-            },
-            (err) => {
-                toast({ title: 'Erreur GPS', description: 'Localisation requise pour le pointage.', variant: 'destructive' });
-            }
-        );
-    };
-
-    return (
-        <div className="space-y-4">
-            {missions.length === 0 ? (
-                <div className="text-center text-muted-foreground p-8 bg-muted/20 rounded-lg">Aucune mission ne vous est assignée.</div>
-            ) : (
-                missions.map(m => (
-                    <Card key={m.id}>
-                        <CardContent className="p-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
-                            <div>
-                                <h4 className="font-medium text-lg flex items-center gap-2">
-                                    {m.title}
-                                    <Badge variant={m.status === 'completed' ? 'default' : m.status === 'in_progress' ? 'secondary' : 'outline'}>
-                                        {m.status === 'completed' ? 'Terminée' : m.status === 'in_progress' ? 'En cours' : 'Assignée'}
-                                    </Badge>
-                                </h4>
-                                <p className="text-sm text-muted-foreground mt-1 mb-2">{m.description}</p>
-                                <div className="text-sm text-foreground flex flex-wrap gap-4">
-                                    <span className="flex items-center gap-1"><MapPin className="h-3 w-3" /> {m.location || 'Non précisé'}</span>
-                                    <span className="flex items-center gap-1"><CalendarDays className="h-3 w-3" />
-                                        Prévu le : {new Date(m.planned_start).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}
-                                    </span>
-                                </div>
-                            </div>
-
-                            <div className="flex gap-2">
-                                {m.status === 'assigned' && (
-                                    <Button onClick={() => handleStart(m.id)}><PlayCircle className="mr-2 h-4 w-4" /> Démarrer</Button>
-                                )}
-                                {m.status === 'in_progress' && (
-                                    <Button variant="default" className="bg-success text-success-foreground hover:bg-success/90" onClick={() => handleComplete(m.id)}>
-                                        <CheckCircle2 className="mr-2 h-4 w-4" /> Terminer
-                                    </Button>
-                                )}
-                            </div>
-                        </CardContent>
-                    </Card>
-                ))
-            )}
         </div>
     );
 }

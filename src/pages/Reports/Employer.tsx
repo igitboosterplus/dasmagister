@@ -1,4 +1,5 @@
-﻿import { useCallback, useEffect, useMemo, useState } from 'react'
+import AttendanceExport from './AttendanceExport'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import DashboardLayout from '@/components/DashboardLayout'
 import { useAuth } from '@/hooks/useAuth'
 import { useToast } from '@/hooks/use-toast'
@@ -969,6 +970,7 @@ export default function EmployerReports() {
   return (
     <DashboardLayout>
       <div className="space-y-6 p-4 md:p-6 lg:p-8">
+        <AttendanceExport />
         {/* HEADER */}
         <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
           <div>

@@ -1,3 +1,4 @@
+import AttendanceExport from './AttendanceExport'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import DashboardLayout from '@/components/DashboardLayout'
@@ -784,6 +785,7 @@ export default function AdminReports() {
   return (
     <DashboardLayout>
       <div className="space-y-6 p-4 md:p-6 lg:p-8">
+        <AttendanceExport />
         {/* HEADER */}
         <div>
           <div className="mb-2 flex items-center gap-2 text-sm text-muted-foreground">

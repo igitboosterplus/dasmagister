@@ -672,7 +672,7 @@ export default function Attendance() {
       null
     );
 
-  const [isDasSarlStructure, setIsDasSarlStructure] = useState(false);
+
 
   const [events, setEvents] =
     useState<AttendanceEvent[]>(
@@ -880,17 +880,6 @@ const [history, setHistory] =
       }
 
       setSites(result);
-
-      if (profile?.structure_id) {
-        supabase
-          .from('structures')
-          .select('name')
-          .eq('id', profile.structure_id)
-          .single()
-          .then(({ data }) => {
-            setIsDasSarlStructure(data?.name?.toLowerCase() === 'das-sarl');
-          });
-      }
 
       return result;
     }, [profile, isRhManager]);
@@ -3222,12 +3211,12 @@ const [history, setHistory] =
          * HEADER
          * ================================================== */}
 
-        {isDasSarlStructure && profile?.id && (
+        {profile?.id && (
           <Card className="border-indigo-200 overflow-hidden shadow-sm mb-6">
             <CardHeader className="bg-indigo-50/50 pb-4">
               <CardTitle className="text-indigo-800 flex items-center gap-2">
                 <MapPin className="h-5 w-5" />
-                Pointage de Mission (Hors site)
+                Missions hors site
               </CardTitle>
             </CardHeader>
             <CardContent className="pt-6">

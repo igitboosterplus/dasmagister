@@ -22,7 +22,6 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 
-import guimsLogo from '@/assets/guims-logo.png';
 
 
 
@@ -81,6 +80,7 @@ export default function Login() {
   const [password, setPassword] =
     useState('');
 
+  const [phone, setPhone] = useState('');
   const [fullName, setFullName] =
     useState('');
 
@@ -431,7 +431,8 @@ export default function Login() {
         email.trim(),
         password,
         firstName,
-        lastName
+        lastName,
+        phone
       );
 
 
@@ -483,6 +484,7 @@ export default function Login() {
       );
 
       setFullName('');
+      setPhone('');
 
       setPassword('');
 
@@ -584,8 +586,8 @@ export default function Login() {
             ">
 
               <img
-                src={guimsLogo}
-                alt="Guims Group"
+                src="/pwa-192x192.png"
+                alt="Sygopia"
                 className="
                   w-24
                   h-24
@@ -783,8 +785,8 @@ export default function Login() {
       ">
 
         <img
-          src={guimsLogo}
-          alt="Guims Group"
+          src="/pwa-192x192.png"
+          alt="Sygopia"
           className="
             w-32
             h-32
@@ -857,8 +859,8 @@ export default function Login() {
             ">
 
               <img
-                src={guimsLogo}
-                alt="Guims Group"
+                src="/pwa-192x192.png"
+                alt="Sygopia"
                 className="
                   w-16
                   h-16
@@ -1043,6 +1045,13 @@ export default function Login() {
                     Employé par défaut.
 
                   </p>
+
+                  <Label className="mt-4 block mb-2" htmlFor="phone">Numéro de téléphone</Label>
+                  <Input id="phone" type="tel" autoComplete="tel" required
+                    placeholder="Ex. +237 6 12 34 56 78"
+                    value={phone} onChange={e => setPhone(e.target.value)}
+                    maxLength={30} pattern="[+]?([ .\-]*[0-9]){7,15}"
+                    title="Saisissez entre 7 et 15 chiffres, avec ou sans indicatif international." />
 
                 </div>
 

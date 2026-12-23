@@ -66,7 +66,8 @@ interface AuthContextType {
     email: string,
     password: string,
     firstName: string,
-    lastName: string
+    lastName: string,
+    phone: string
   ) => Promise<{ error: Error | null }>;
 
   signOut: () => Promise<void>;
@@ -511,7 +512,8 @@ export function AuthProvider({
     email: string,
     password: string,
     firstName: string,
-    lastName: string
+    lastName: string,
+    phone: string
   ): Promise<{ error: Error | null }> => {
     try {
       /**
@@ -626,6 +628,7 @@ export function AuthProvider({
             data: {
               first_name: cleanFirstName,
               last_name: cleanLastName,
+              phone: phone.trim(),
               structure_id: cleanStructureId,
             },
           },
