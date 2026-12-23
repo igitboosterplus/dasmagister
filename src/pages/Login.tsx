@@ -1,7 +1,7 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { Navigate, Link } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
-import { supabase } from '@/integrations/supabase/client';
+import { useQuery } from '@tanstack/react-query';
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -63,13 +63,6 @@ export default function Login() {
   // STRUCTURES
   // ==========================================================
 
-  const [structures, setStructures] =
-    useState<Structure[]>([]);
-
-  const [loadingStructures, setLoadingStructures] =
-    useState(true);
-
-
   // ==========================================================
   // AUTHENTIFICATION
   // ==========================================================
@@ -118,84 +111,39 @@ export default function Login() {
     useState<string | null>(null);
 
 
-  const selectedStructure =
-    structures.find(
-      (structure) =>
-        structure.id === selectedStructureId
-    );
+  const { data, isFetching, isError, error: directoryError, refetch } = useQuery({
+    queryKey: ['registration-structures'],
+    enabled: isSignUp && !selectedStructureId,
+    retry: 2,
+    retryDelay: 750,
+    networkMode: 'always',
+    queryFn: async ({ signal }): Promise<Structure[]> => {
+      // Registration uses the public directory even if a previous session expired.
+      const url = new URL('/rest/v1/structures', import.meta.env.VITE_SUPABASE_URL);
+      url.searchParams.set('select', 'id,name,code');
+      url.searchParams.set('order', 'name.asc');
+      const response = await fetch(url, {
+        headers: { apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY },
+        cache: 'no-store',
+        signal: typeof AbortSignal.any === 'function' ? AbortSignal.any([signal, AbortSignal.timeout(8000)]) : signal,
+      });
+      if (!response.ok) throw new Error('Structures : ' + response.status);
+      const rows = await response.json();
+      if (!Array.isArray(rows)) throw new Error('Liste de structures invalide');
+      return rows;
+    },
+  });
 
-
-  // ==========================================================
-  // CHARGEMENT DES STRUCTURES
-  // ==========================================================
-
-  useEffect(() => {
-
-    const fetchStructures = async () => {
-
-      setLoadingStructures(true);
-
-      try {
-
-        const {
-          data,
-          error,
-        } = await supabase
-          .from('structures')
-          .select(`
-            id,
-            name,
-            code
-          `)
-          .order('name');
-
-
-        if (error) {
-
-          console.error(
-            'Erreur lors du chargement des structures:',
-            error
-          );
-
-          setStructures([]);
-
-          return;
-        }
-
-
-        setStructures(
-          data ?? []
-        );
-        console.log('welcome to you this is your problem how can i hepl you to resolve this problem');
-        console.log(data);
-
-      } catch (error) {
-
-        console.error(
-          'Erreur inattendue:',
-          error
-        );
-
-        setStructures([]);
-
-      } finally {
-
-        setLoadingStructures(false);
-
-      }
-    };
-
-
-    fetchStructures();
-
-  }, []);
-
-
-  // ==========================================================
-  // REDIRECTION SI DÉJÀ CONNECTÉ
-  // ==========================================================
-
-  if (authLoading || loadingStructures) {
+  // Public directory snapshot for this deployment only. Never override an empty server response.
+  const offlineDirectory = isError && !data &&
+    (directoryError instanceof TypeError || directoryError?.name === 'TimeoutError') &&
+    import.meta.env.VITE_SUPABASE_URL.includes('akarljyvcmawuayetcme.supabase.co');
+  const structures: Structure[] = data ?? (offlineDirectory ? [
+    {id:'a0b98f91-524e-4e56-804d-c14eb539ab51', name:'Structure Das-Sarl', code:'Das-Sarl'},
+    {id:'0e4a47ff-cc47-455f-b038-8f06f824fcfc', name:'Structure MAGISTERE', code:'MAGISTERE'},
+  ] : []);
+  const selectedStructure = structures.find(s => s.id === selectedStructureId);
+  if (authLoading) {
 
     return (
       <div className="
@@ -345,6 +293,13 @@ export default function Login() {
   // ==========================================================
 
   const handleSignUp = async () => {
+    if (offlineDirectory) {
+      const result = await refetch()
+      if (result.isError || !result.data?.some(s => s.id === selectedStructureId)) {
+        toast({title:'Inscription en attente', description:'Impossible de vérifier la structure. Vérifiez votre connexion puis réessayez.', variant:'destructive'})
+        return
+      }
+    }
 
     if (!selectedStructureId) {
 
@@ -629,6 +584,10 @@ export default function Login() {
               gap-5
             ">
 
+              {offlineDirectory && <p className="col-span-full text-sm text-center">
+                Liste de secours. Une connexion est nécessaire pour finaliser l’inscription.{' '}
+                <button type="button" className="underline" onClick={() => void refetch()}>Réessayer</button>
+              </p>}
               {structures.map(
                 (structure) => (
 
@@ -716,7 +675,15 @@ export default function Login() {
                   text-muted-foreground
                 ">
 
-                  Aucune structure disponible.
+                  {isFetching ? 'Chargement des structures…' : (
+                    <>
+                      <p role="status">{isError
+                        ? 'Impossible de charger les structures. Vérifiez votre connexion.'
+                        : 'Aucune structure disponible pour le moment.'}</p>
+                      <button type="button" className="mt-3 font-semibold text-primary underline"
+                        onClick={() => void refetch()}>Réessayer</button>
+                    </>
+                  )}
 
                 </div>
 
