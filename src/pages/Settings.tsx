@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react';
 import DashboardLayout from '@/components/DashboardLayout';
+import AccessSettings from '@/components/AccessSettings';
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
+import { Navigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 
 import {
@@ -34,7 +37,7 @@ import { missingPositions, positionFields, type Position } from '@/lib/positions
 import { useAuth } from '@/hooks/useAuth';
 
 export default function Settings() {
-  const {role}=useAuth()
+  const {role,loading:authLoading}=useAuth()
   const { toast } = useToast();
 
   const [loading, setLoading] = useState(true);
@@ -112,8 +115,8 @@ export default function Settings() {
   };
 
   useEffect(() => {
-    fetchSettings();
-  }, []);
+    if (role==='admin') fetchSettings();
+  }, [role]);
 
   /**
    * Ajout d'une structure
@@ -290,7 +293,8 @@ export default function Settings() {
   /**
    * Etat de chargement
    */
-  if (loading) {
+  if (!authLoading && role!=='admin') return <Navigate to="/dashboard" replace/>
+  if (loading || authLoading) {
     return (
       <DashboardLayout>
         <div className="flex items-center justify-center py-20">
@@ -312,8 +316,7 @@ export default function Settings() {
             </h1>
 
             <p className="text-sm text-muted-foreground mt-1">
-              Configurez les structures et les postes disponibles dans
-              l'application.
+              Gérez les structures, les postes et les accès du personnel.
             </p>
           </div>
 
@@ -328,6 +331,13 @@ export default function Settings() {
           </Button>
         </div>
 
+        <Tabs defaultValue="general">
+          <TabsList className="grid w-full grid-cols-2 h-auto">
+            <TabsTrigger className="whitespace-normal" value="general">Structures et postes</TabsTrigger>
+            <TabsTrigger className="whitespace-normal" value="access">Gestion des accès</TabsTrigger>
+          </TabsList>
+          <TabsContent value="access"><AccessSettings /></TabsContent>
+          <TabsContent value="general">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           {/* ============================================================
               STRUCTURES
@@ -591,6 +601,8 @@ export default function Settings() {
             </CardContent>
           </Card>
         </div>
+          </TabsContent>
+        </Tabs>
       </div>
     </DashboardLayout>
   );

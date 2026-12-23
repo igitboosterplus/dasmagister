@@ -1376,7 +1376,9 @@ export default function Employees() {
           );
         }
 
-        const isResponsiblePosition = managesSite(selectedPosition);
+        // Preserve an explicit site permission granted in Settings when editing unrelated fields.
+        const isResponsiblePosition = managesSite(selectedPosition) ||
+          (editingEmployee.position_id === selectedPositionId && !!selectedResponsibleSiteId);
 
         // ====================================================
         // 4. VALIDATION DES SITES
@@ -2856,7 +2858,8 @@ export default function Employees() {
                       selectedPositionId
                   );
 
-                const isResponsiblePosition = managesSite(selectedPosition);
+                const isResponsiblePosition = managesSite(selectedPosition) ||
+                  (editingEmployee.position_id === selectedPositionId && !!selectedResponsibleSiteId);
 
                 if (
                   !isResponsiblePosition
