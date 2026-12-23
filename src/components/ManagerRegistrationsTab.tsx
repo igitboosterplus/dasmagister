@@ -152,7 +152,8 @@ export function ManagerRegistrationsTab({
   const fetchMeta = useCallback(async () => {
     try {
       const [posRes, srvRes] = await Promise.all([
-        supabase.from('positions').select('id, name').order('name'),
+        supabase.from('positions').select('id, name').eq('is_active',true)
+          .or(`structure_id.is.null,structure_id.eq.${structureId}`).order('name'),
         supabase.from('services').select('id, name').eq('structure_id', structureId).order('name'),
       ]);
 

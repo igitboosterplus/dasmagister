@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import DashboardLayout from '@/components/DashboardLayout';
 import { useAuth } from '@/hooks/useAuth';
+import { available, managesSite, positionFields, type Position as PositionItem } from '@/lib/positions';
 import { supabase } from '@/integrations/supabase/client';
 
 import {
@@ -118,10 +119,6 @@ interface EmployeeItem {
   deactivated_at: string | null;
 }
 
-interface PositionItem {
-  id: string;
-  name: string;
-}
 
 // ============================================================
 // COMPONENT
@@ -268,10 +265,7 @@ export default function Employees() {
     try {
       const { data, error } = await supabase
         .from('positions')
-        .select(`
-          id,
-          name
-        `)
+        .select(positionFields)
         .order('name');
 
       if (error) {
@@ -1376,16 +1370,13 @@ export default function Employees() {
               selectedPositionId
           );
 
-        if (!selectedPosition) {
+        if (!selectedPosition || (!available(selectedPosition, editingEmployee.structure_id) && selectedPosition.id !== editingEmployee.position_id)) {
           throw new Error(
             'Le poste sélectionné est invalide.'
           );
         }
 
-        const isResponsiblePosition =
-          selectedPosition.name
-            .toLowerCase()
-            .trim() === 'responsable';
+        const isResponsiblePosition = managesSite(selectedPosition);
 
         // ====================================================
         // 4. VALIDATION DES SITES
@@ -1431,7 +1422,7 @@ export default function Employees() {
             !selectedResponsibleSiteId
           ) {
             throw new Error(
-              'Un employé occupant le poste Responsable doit avoir un site responsable.'
+              'Sélectionnez le site dont cette personne est responsable.'
             );
           }
 
@@ -2692,11 +2683,7 @@ export default function Employees() {
                           item.id === value
                       );
 
-                    const isResponsible =
-                      position?.name
-                        .toLowerCase()
-                        .trim() ===
-                      'responsable';
+                    const isResponsible = managesSite(position);
 
                     if (!isResponsible) {
                       setSelectedResponsibleSiteId(
@@ -2716,7 +2703,7 @@ export default function Employees() {
 
                   <SelectContent>
 
-                    {positions.map(
+                    {positions.filter(p=>available(p,editingEmployee.structure_id) || p.id===editingEmployee.position_id).map(
                       (position) => (
                         <SelectItem
                           key={position.id}
@@ -2869,11 +2856,7 @@ export default function Employees() {
                       selectedPositionId
                   );
 
-                const isResponsiblePosition =
-                  selectedPosition?.name
-                    .toLowerCase()
-                    .trim() ===
-                  'responsable';
+                const isResponsiblePosition = managesSite(selectedPosition);
 
                 if (
                   !isResponsiblePosition

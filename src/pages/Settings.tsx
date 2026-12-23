@@ -30,12 +30,11 @@ interface Structure {
   code: string;
 }
 
-interface Position {
-  id: string;
-  name: string;
-}
+import { missingPositions, positionFields, type Position } from '@/lib/positions';
+import { useAuth } from '@/hooks/useAuth';
 
 export default function Settings() {
+  const {role}=useAuth()
   const { toast } = useToast();
 
   const [loading, setLoading] = useState(true);
@@ -53,6 +52,21 @@ export default function Settings() {
   });
 
   const [newPosition, setNewPosition] = useState('');
+  const [positionScope,setPositionScope]=useState('')
+  const [responsible,setResponsible]=useState(false)
+  const missing=missingPositions(structures,positions)
+  async function addDefaults(){
+    if(role!=='admin'||submitting||!missing.length)return
+    setSubmitting(true)
+    try {
+      const {error}=await supabase.from('positions').insert(missing)
+      if(error)throw error
+      toast({title:'Postes ajoutés',description:missing.map(p=>p.name).join(', ')})
+      await fetchSettings()
+    }catch{
+      toast({title:'Ajout impossible',description:'Vérifiez vos droits et actualisez la liste des postes.',variant:'destructive'})
+    }finally{setSubmitting(false)}
+  }
 
   /**
    * Chargement des paramètres globaux
@@ -69,7 +83,7 @@ export default function Settings() {
 
         supabase
           .from('positions')
-          .select('id, name')
+          .select(positionFields)
           .order('name', { ascending: true }),
       ]);
 
@@ -238,6 +252,8 @@ export default function Settings() {
         .from('positions')
         .insert({
           name,
+          structure_id:positionScope||null,
+          is_responsible_position:responsible,
         });
 
       if (error) {
@@ -250,6 +266,8 @@ export default function Settings() {
       });
 
       setNewPosition('');
+      setPositionScope('');
+      setResponsible(false);
       setIsAddingPosition(false);
 
       await fetchSettings();
@@ -485,12 +503,25 @@ export default function Settings() {
             </CardHeader>
 
             <CardContent>
+              {role==='admin' && missing.length>0 && (
+                <div className="mb-4 rounded-lg border p-3 space-y-2">
+                  <p className="text-sm">Postes manquants pour DAS et Magistère</p>
+                  <p className="text-xs text-muted-foreground">{missing.map(p=>p.name).join(', ')}</p>
+                  <Button disabled={submitting} onClick={addDefaults}>Ajouter les postes manquants</Button>
+                </div>
+              )}
               {isAddingPosition && (
                 <form
                   onSubmit={handleAddPosition}
                   className="mb-5 rounded-lg border bg-muted/30 p-4 space-y-4"
                 >
                   <div className="space-y-2">
+                    <Label htmlFor="scope">Structure du poste</Label>
+                    <select id="scope" className="w-full rounded border bg-background p-2" value={positionScope} onChange={e=>setPositionScope(e.target.value)}>
+                      <option value="">Toutes les structures</option>
+                      {structures.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}
+                    </select>
+                    <label className="flex gap-2 text-sm"><input type="checkbox" checked={responsible} onChange={e=>setResponsible(e.target.checked)}/>Responsabilité d’un site</label>
                     <Label htmlFor="position-name">
                       Nom du poste
                     </Label>
@@ -550,6 +581,9 @@ export default function Settings() {
                       className="p-3 border rounded-md text-sm font-medium"
                     >
                       {position.name}
+                      <span className="block text-xs text-muted-foreground">
+                        {position.structure_id ? structures.find(s=>s.id===position.structure_id)?.name||'Structure affectée' : 'Toutes les structures'}
+                      </span>
                     </li>
                   ))}
                 </ul>
