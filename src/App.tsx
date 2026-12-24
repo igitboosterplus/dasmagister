@@ -3,11 +3,21 @@ import { BrowserRouter, Route, Routes, Navigate } from "react-router-dom";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { AuthProvider } from "@/hooks/useAuth";
+import { AuthProvider, useAuth } from "@/hooks/useAuth";
+import { isYaoundeLead } from "@/lib/positions";
 import Login from "./pages/Login";
 import Dashboard from "./pages/Dashboard";
 import Attendance from "./pages/Attendance";
 import Employees from "./pages/Employees";
+import Yaounde from "./pages/Yaounde";
+
+function DashboardEntry({children}:{children:React.ReactNode}) {
+  const {profile,loading}=useAuth()
+  if(loading) return null
+  if(profile?.is_active && profile.account_status==='active' && isYaoundeLead(profile.position_name))
+    return <Navigate to="/yaounde" replace/>
+  return <>{children}</>
+}
 import EmployeeInfo from "./pages/EmployeeInfo";
 
 import Settings from "./pages/Settings";
@@ -49,18 +59,21 @@ const App = () => (
             <Route path="/login" element={<Login />} />
             <Route path="/forgot-password" element={<ForgotPassword />} />
             <Route path="/reset-password" element={<ResetPassword />} />
-            <Route path="/dashboard" element={<Dashboard />} />
+            <Route path="/dashboard" element={<DashboardEntry><Dashboard /></DashboardEntry>} />
             <Route path="/profile" element={<Profile />} />
 
             <Route path="/dashboard/admin" element={<Dashadmin />} />
-            <Route path="/dashboard/manager" element={<Dashmanager />} />
-            <Route path="/dashboard/employee" element={<Dashemployer />} />
+            <Route path="/dashboard/manager" element={<DashboardEntry><Dashmanager /></DashboardEntry>} />
+            <Route path="/dashboard/employee" element={<DashboardEntry><Dashemployer /></DashboardEntry>} />
             <Route path="/manager/sites" element={<ManagerSites />} />
 
             <Route path="/responsablesite" element={<ResponsableSite />} />
 
             <Route path="/attendance" element={<Attendance />} />
             <Route path="/employees" element={<Employees />} />
+            <Route path="/yaounde" element={<Yaounde />} />
+            <Route path="/yaounde/personnel" element={<Yaounde />} />
+            <Route path="/yaounde/demandes" element={<Yaounde />} />
             <Route path="/employees/:id" element={<EmployeeInfo />} />
 
 

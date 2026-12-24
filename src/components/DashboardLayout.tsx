@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Navigate, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
+import { isYaoundeLead } from '@/lib/positions';
 import { supabase } from '@/integrations/supabase/client';
 import AppSidebar from './AppSidebar';
 import NotificationBell from './NotificationBell';
@@ -201,6 +202,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const capitalizedDate = todayFormatted.charAt(0).toUpperCase() + todayFormatted.slice(1);
 
   const getRoleLabel = (r: string | null) => {
+    if(isYaoundeLead(profile?.position_name)) return 'Responsable de Yaoundé';
     switch (r) {
       case 'admin':
         return 'Administrateur';

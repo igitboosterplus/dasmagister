@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback } from 'react';
 import DashboardLayout from '@/components/DashboardLayout';
+import { DelegatedRequests } from '@/components/PositionPermissions';
 import { useAuth } from '@/hooks/useAuth';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
@@ -432,6 +433,7 @@ export default function DashboardManager() {
   return (
     <DashboardLayout>
       <div className="animate-fade-in space-y-8">
+        <DelegatedRequests regionalOnly />
         {/* Welcome Header */}
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>

@@ -6,7 +6,7 @@ const rows=missingPositions(structures,[]).map((p,i)=>({...p,id:String(i),is_act
 it('propose les postes communs et spécifiques à chaque structure',()=>{
   const names=(org:string)=>rows.filter(p=>available(p,org)).map(p=>p.name)
   expect(names('D')).toEqual(['DG','Comptable','Commercial','Responsable Yaoundé','Responsable Bafoussam','Employé','Responsable de magasin','Magasinier'])
-  expect(names('M')).toEqual(['DG','Comptable','Commercial','Gérante de cave','Responsable de cave'])
+  expect(names('M')).toEqual(['DG','Comptable','Commercial','Responsable Yaoundé','Responsable Bafoussam','Gérante de cave','Responsable de cave'])
   expect(rows.filter(managesSite).map(p=>p.name)).toEqual(['Responsable de cave','Responsable de magasin'])
 })
 it('préserve les postes existants et ne crée pas de doublon',()=>{

@@ -2062,6 +2062,11 @@ export type Database = {
         Args: { p_site_id: string }
         Returns: boolean
       }
+      save_staff_sites: { Args: { staff: string; post: string; site_ids: string[]; lead_site: string | null }; Returns: undefined }
+      is_yaounde_lead: { Args: never; Returns:boolean }
+      manage_yaounde: { Args: { op:string; payload:Json }; Returns: Json }
+      yaounde_personnel: { Args: never; Returns: Json }
+      position_access: { Args: { op: string; payload: Json }; Returns: Json }
       record_mission_event: { Args: { action_name: string; payload: Json }; Returns: string }
       start_mission: {
         Args: {

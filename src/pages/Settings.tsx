@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import DashboardLayout from '@/components/DashboardLayout';
 import AccessSettings from '@/components/AccessSettings';
+import { PositionPermissions } from '@/components/PositionPermissions';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { Navigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
@@ -336,7 +337,10 @@ export default function Settings() {
             <TabsTrigger className="whitespace-normal" value="general">Structures et postes</TabsTrigger>
             <TabsTrigger className="whitespace-normal" value="access">Gestion des accès</TabsTrigger>
           </TabsList>
-          <TabsContent value="access"><AccessSettings /></TabsContent>
+          <TabsContent value="access" className="space-y-5">
+            <PositionPermissions structures={structures} positions={positions} />
+            <details><summary className="cursor-pointer mb-4 font-medium">Rôles individuels et responsabilités de site</summary><AccessSettings /></details>
+          </TabsContent>
           <TabsContent value="general">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           {/* ============================================================

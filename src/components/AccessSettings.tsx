@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { ShieldCheck, Lock } from 'lucide-react'
 import { supabase } from '@/integrations/supabase/client'
 import { useAuth, type AppRole } from '@/hooks/useAuth'
-import { normalize } from '@/lib/positions'
+import { isYaoundeLead, normalize } from '@/lib/positions'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Card } from '@/components/ui/card'
@@ -154,9 +154,10 @@ export default function AccessSettings(){
         </DialogHeader>
         <label className="grid gap-2 text-sm">Rôle
           <select disabled={busy} value={next} className={selectClass} onChange={e=>{setNext(e.target.value as AppRole);setSite('');setError('')}}>
-            <option value="employee">Employé</option><option value="manager">Manager</option>
+            <option value="employee">Employé</option><option disabled={isYaoundeLead(person.positions?.name)} value="manager">Manager</option>
           </select>
         </label>
+        {isYaoundeLead(person.positions?.name) && <p>Le responsable de Yaoundé dispose d’un accès régional. Le rôle Manager donnerait accès à toute la structure.</p>}
         {changingRole?<p className="text-sm bg-muted p-3 rounded">{next==='manager'?
           'Accorde la gestion du personnel, des sites, des rapports et des pointages de la structure. Le menu de pointage personnel peut disparaître.':
           'Retire le rôle manager. Les permissions RH et les responsabilités de site existantes sont conservées.'}</p>:

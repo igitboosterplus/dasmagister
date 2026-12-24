@@ -223,9 +223,13 @@ export function AuthProvider({
         );
       } else if (employeeRes.data) {
         const raw = employeeRes.data as any;
-        const posName = Array.isArray(raw.positions)
+        let posName = Array.isArray(raw.positions)
           ? raw.positions[0]?.name
           : raw.positions?.name;
+        if(!posName && raw.position_id && raw.account_status==='active'){
+          const lead=await supabase.rpc('is_yaounde_lead')
+          if(lead.data===true) posName='Responsable Yaoundé'
+        }
         const structName = Array.isArray(raw.structures)
           ? raw.structures[0]?.name
           : raw.structures?.name;

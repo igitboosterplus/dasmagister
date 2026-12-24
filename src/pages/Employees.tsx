@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import DashboardLayout from '@/components/DashboardLayout';
 import { useAuth } from '@/hooks/useAuth';
-import { available, managesSite, positionFields, type Position as PositionItem } from '@/lib/positions';
+import { isYaoundeLead, normalize, available, managesSite, positionFields, type Position as PositionItem } from '@/lib/positions';
 import { supabase } from '@/integrations/supabase/client';
 
 import {
@@ -79,6 +79,7 @@ interface StructureItem {
 }
 
 interface SiteItem {
+  cities: {name:string} | null;
   id: string;
   name: string;
   structure_id: string;
@@ -138,6 +139,13 @@ export default function Employees() {
 
   const [employees, setEmployees] = useState<EmployeeItem[]>([]);
   const [structures, setStructures] = useState<StructureItem[]>([]);
+  function canAssignSite(site:SiteItem) {
+    const title=normalize(positions.find(p=>p.id===selectedPositionId)?.name.trim()||'')
+    const same=site.structure_id===editingEmployee?.structure_id
+    if(!['responsable yaounde','responsable bafoussam'].includes(title)) return same
+    return (same || isSuperAdmin) && title==='responsable '+normalize(site.cities?.name.trim()||'')
+  }
+
   const [sites, setSites] = useState<SiteItem[]>([]);
   const [positions, setPositions] = useState<PositionItem[]>([]);
 
@@ -795,6 +803,7 @@ export default function Employees() {
       } = await supabase
         .from('sites')
         .select(`
+          cities(name),
           id,
           name,
           structure_id
@@ -1078,7 +1087,7 @@ export default function Employees() {
     setEditingEmployee(employee);
 
     setSelectedRole(
-      employee.role === 'manager'
+      employee.role === 'manager' && !isYaoundeLead(employee.position)
         ? 'manager'
         : 'employee'
     );
@@ -1482,120 +1491,18 @@ export default function Employees() {
         }
 
         // ====================================================
-        // 7. MISE À JOUR DU POSTE
-        // ====================================================
-
-        const {
-          error: positionError,
-        } = await supabase
-          .from('employees')
-          .update({
-            position_id:
-              selectedPositionId,
-            updated_at:
-              new Date().toISOString(),
-          })
-          .eq(
-            'id',
-            editingEmployee.id
-          );
-
-        if (positionError) {
-          throw new Error(
-            `Impossible de modifier le poste : ${positionError.message}`
-          );
+        // Save the position and all site assignments in one transaction.
+        if(selectedSites.some(site=>!canAssignSite(site))) {
+          throw new Error("Retirez les sites hors de la ville ou de la structure autorisée.")
         }
+        const {error:assignmentError}=await supabase.rpc('save_staff_sites',{
+          staff:editingEmployee.id,post:selectedPositionId,site_ids:selectedSiteIds,
+          lead_site:isResponsiblePosition ? selectedResponsibleSiteId || null : null
+        })
+        if(assignmentError) throw new Error(assignmentError.code==='PGRST202'
+          ? 'Installez la mise à jour SQL des affectations régionales.'
+          : assignmentError.message)
 
-        // ====================================================
-        // 8. DÉSACTIVER LES ANCIENNES AFFECTATIONS
-        // ====================================================
-
-        const {
-          error:
-          deactivateSitesError,
-        } = await supabase
-          .from('employee_sites')
-          .update({
-            is_active: false,
-            is_responsible: false,
-            updated_at:
-              new Date().toISOString(),
-          })
-          .eq(
-            'employee_id',
-            editingEmployee.id
-          )
-          .eq(
-            'is_active',
-            true
-          );
-
-        if (
-          deactivateSitesError
-        ) {
-          throw new Error(
-            `Impossible de désactiver les anciennes affectations : ${deactivateSitesError.message}`
-          );
-        }
-
-        // ====================================================
-        // 9. RÉACTIVER / CRÉER LES SITES
-        // ====================================================
-
-        const now =
-          new Date().toISOString();
-
-        for (
-          const siteId of selectedSiteIds
-        ) {
-          const isResponsible =
-            isResponsiblePosition &&
-            selectedResponsibleSiteId ===
-            siteId;
-
-          const {
-            error: upsertError,
-          } = await supabase
-            .from('employee_sites')
-            .upsert(
-              {
-                employee_id:
-                  editingEmployee.id,
-
-                site_id:
-                  siteId,
-
-                is_active:
-                  true,
-
-                is_responsible:
-                  isResponsible,
-
-                assigned_by:
-                  profile?.id || null,
-
-                assigned_at:
-                  now,
-
-                updated_at:
-                  now,
-              },
-              {
-                onConflict:
-                  'employee_id,site_id',
-              }
-            );
-
-          if (
-            upsertError
-          ) {
-            throw new Error(
-              `Impossible d'affecter le site : ${upsertError.message}`
-            );
-          }
-        }
-
-        // ====================================================
         // 10. RÉCUPÉRER LE RÔLE
         // ====================================================
 
@@ -2630,7 +2537,7 @@ export default function Employees() {
                     )
                   }
                   disabled={
-                    role === 'manager'
+                    role === 'manager' || isYaoundeLead(positions.find(p=>p.id===selectedPositionId)?.name)
                   }
                 >
 
@@ -2678,6 +2585,7 @@ export default function Employees() {
                   onValueChange={(value) => {
 
                     setSelectedPositionId(value);
+                    if(isYaoundeLead(positions.find(p=>p.id===value)?.name)) setSelectedRole('employee');
 
                     const position =
                       positions.find(
@@ -2754,7 +2662,7 @@ export default function Employees() {
 
                   {sites.length > 0 ? (
 
-                    sites.map((site) => {
+                    sites.filter(site=>canAssignSite(site)||selectedSiteIds.includes(site.id)).map((site) => {
 
                       const checked =
                         selectedSiteIds.includes(
@@ -2821,7 +2729,7 @@ export default function Employees() {
                           <Building2 className="h-4 w-4 text-muted-foreground" />
 
                           <span>
-                            {site.name}
+                            {site.name} {site.cities?.name && ' - '+site.cities.name} {!canAssignSite(site) && '(hors zone, retirer)'}
                           </span>
 
                         </label>

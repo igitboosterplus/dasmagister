@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import DashboardLayout from '@/components/DashboardLayout';
+import { DelegatedRequests } from '@/components/PositionPermissions';
 import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/integrations/supabase/client';
 import { useNavigate } from 'react-router-dom';
@@ -261,6 +262,7 @@ export default function Dashboardemployee() {
           </div>
         </div>
 
+        <DelegatedRequests />
         {/* Hero Attendance Status Card */}
         <Card className="rounded-xl border border-border/80 shadow-sm overflow-hidden bg-gradient-to-br from-card via-card to-primary/5">
           <CardContent className="p-6">
