@@ -12,6 +12,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { Database } from '@/integrations/supabase/types';
 import { PushNotificationService } from '@/services/pushNotifications';
 import { useLocation } from 'react-router-dom'
+import { isYaoundeLead } from '@/lib/positions'
 import { useQuery } from '@tanstack/react-query'
 
 export type AppRole =
@@ -799,7 +800,7 @@ export function AuthProvider({
         refreshProfile,
       }}
     >
-      {isSuperAdmin ? <AdminScope key={user?.id}>{children}</AdminScope> : children}
+      {isSuperAdmin || (profile?.is_active && profile.account_status==='active' && isYaoundeLead(profile.position_name)) ? <AdminScope key={user?.id}>{children}</AdminScope> : children}
     </AuthContext.Provider>
   );
 }
@@ -808,23 +809,36 @@ function AdminScope({children}:{children:ReactNode}) {
   const auth=useAuth()
   const {pathname}=useLocation()
   const [selected,setSelected]=useState('')
+  const regional=!auth.isSuperAdmin && isYaoundeLead(auth.profile?.position_name)
+  const access=useQuery({
+    queryKey:['regional-manager',auth.user?.id],enabled:regional,retry:false,
+    queryFn:async()=>{
+      const {data,error}=await supabase.rpc('yaounde_manager_enabled')
+      if(error) throw error
+      return data===true
+    }
+  })
   const {data:structures=[]}=useQuery({
-    queryKey:['admin-structures',auth.user?.id],
+    queryKey:['admin-structures',auth.user?.id,regional],
     queryFn:async()=>{
       const {data,error}=await supabase.from('structures').select('id,name,code').order('name')
       if(error)throw error
-      return data
+      return regional ? data.filter(s=>['das-sarl','magistere'].includes(s.code?.trim().toLowerCase())) : data
     }
   })
   const fixed=pathname==='/dassarl'?'das-sarl':pathname==='/magistere'?'magistere':''
-  const selectable=['/manager/sites','/manager/attendance','/dashboard/manager','/reports/manager','/reports/admin'].includes(pathname)
-  if(!fixed && !selectable)return <>{children}</>
+  const selectable=['/manager/sites','/dashboard/manager','/reports/manager','/manager/attendance'].includes(pathname) ||
+    (regional ? pathname==='/employees' : pathname==='/reports/admin')
+  const managerPage=selectable || fixed || (regional && pathname.startsWith('/employees/'))
+  if(!managerPage)return <>{children}</>
+  if(regional && !access.data) return <div className="p-8">{access.isPending?'Vérification du périmètre…':'Accès manager indisponible. Vérifiez la mise à jour SQL Manager Yaoundé.'} <a href="/yaounde">Retour à Yaoundé</a></div>
   const org=structures.find(s=>fixed?s.code?.toLowerCase()===fixed:s.id===(selected||auth.profile?.structure_id))
   if(fixed && !org)return <div className="p-8">Chargement de la structure… <a href="/dashboard">Retour au tableau de bord</a></div>
+  if(regional && !org)return <div className="p-8">Structure régionale indisponible. <a href="/yaounde">Retour à Yaoundé</a></div>
   const profile=org && auth.profile?{...auth.profile,structure_id:org.id,structure_name:org.name,structure_code:org.code}:auth.profile
-  return <AuthContext.Provider key={profile?.structure_id} value={{...auth,profile}}>
+  return <AuthContext.Provider key={profile?.structure_id} value={{...auth,profile,...(regional?{role:'manager' as const,isManagerOrRh:true}:{})}}>
     {selectable && <label className="flex items-center justify-center gap-3 bg-slate-100 p-2 text-sm text-slate-900">
-      Structure de gestion
+      {regional?'Manager Yaoundé · Structure':'Structure de gestion'}
       <select className="rounded border bg-white p-1" value={profile?.structure_id||''} onChange={e=>setSelected(e.target.value)}>
         {structures.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}
       </select>

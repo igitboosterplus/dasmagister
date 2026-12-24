@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback } from 'react';
 import DashboardLayout from '@/components/DashboardLayout';
+import {isYaoundeLead} from '@/lib/positions';
 import { DelegatedRequests } from '@/components/PositionPermissions';
 import { useAuth } from '@/hooks/useAuth';
 import { useToast } from '@/hooks/use-toast';
@@ -111,7 +112,7 @@ export default function DashboardManager() {
 
       if (employeesRes.error) throw employeesRes.error;
 
-      const employees = employeesRes.data || [];
+      const employees = (employeesRes.data || []).filter(e=>!isYaoundeLead(profile.position_name)||e.id!==profile.id);
       const employeeIds = employees.map((employee) => employee.id);
 
       if (employeeIds.length === 0) {
@@ -124,11 +125,11 @@ export default function DashboardManager() {
         return;
       }
 
-      const today = new Date().toISOString().split('T')[0];
+      const today = new Date(Date.now()+3600000).toISOString().split('T')[0];
 
       const attendanceRes = await supabase
         .from('attendances')
-        .select('id, employee_id, check_in, validation_status')
+        .select('id, employee_id, check_in, validation_status, late_minutes')
         .eq('attendance_date', today)
         .in('employee_id', employeeIds);
 
@@ -145,7 +146,7 @@ export default function DashboardManager() {
         if (processedEmployees.has(attendance.employee_id)) continue;
         processedEmployees.add(attendance.employee_id);
         present++;
-        if (attendance.validation_status === 'late') late++;
+        if ((attendance.late_minutes??0)>0 || attendance.validation_status === 'late') late++;
       }
 
       const absent = Math.max(employees.length - present, 0);
@@ -355,7 +356,7 @@ export default function DashboardManager() {
 
   const statCards = [
     {
-      label: 'Employés Structure',
+      label: isYaoundeLead(profile?.position_name)?'Équipe de Yaoundé':'Employés Structure',
       value: stats.totalEmployees,
       badge: 'Effectif actif',
       icon: Users,

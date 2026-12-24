@@ -15,7 +15,7 @@ function DashboardEntry({children}:{children:React.ReactNode}) {
   const {profile,loading}=useAuth()
   if(loading) return null
   if(profile?.is_active && profile.account_status==='active' && isYaoundeLead(profile.position_name))
-    return <Navigate to="/yaounde" replace/>
+    return <Navigate to="/dashboard/manager" replace/>
   return <>{children}</>
 }
 import EmployeeInfo from "./pages/EmployeeInfo";
@@ -63,7 +63,7 @@ const App = () => (
             <Route path="/profile" element={<Profile />} />
 
             <Route path="/dashboard/admin" element={<Dashadmin />} />
-            <Route path="/dashboard/manager" element={<DashboardEntry><Dashmanager /></DashboardEntry>} />
+            <Route path="/dashboard/manager" element={<Dashmanager />} />
             <Route path="/dashboard/employee" element={<DashboardEntry><Dashemployer /></DashboardEntry>} />
             <Route path="/manager/sites" element={<ManagerSites />} />
 

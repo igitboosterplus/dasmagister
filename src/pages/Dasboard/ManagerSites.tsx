@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import DashboardLayout from '@/components/DashboardLayout';
+import {isYaoundeLead,normalize} from '@/lib/positions';
 import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/integrations/supabase/client';
 
@@ -566,7 +567,7 @@ export default function ManagerSites() {
 
       if (error) throw error;
 
-      setCities(data || []);
+      setCities(isYaoundeLead(profile?.position_name) ? (data||[]).filter(c=>normalize(c.name)==='yaounde') : data || []);
 
     } catch (error) {
 

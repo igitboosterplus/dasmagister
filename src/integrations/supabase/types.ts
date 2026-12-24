@@ -2063,6 +2063,9 @@ export type Database = {
         Returns: boolean
       }
       save_staff_sites: { Args: { staff: string; post: string; site_ids: string[]; lead_site: string | null }; Returns: undefined }
+      yd_deactivate: { Args: {p_employee_id:string;p_reason:string}; Returns:undefined }
+      yd_edit_staff: { Args: {staff:string;post:string;site_ids:string[];lead_site:string|null}; Returns:undefined }
+      yaounde_manager_enabled: { Args: never; Returns:boolean }
       is_yaounde_lead: { Args: never; Returns:boolean }
       manage_yaounde: { Args: { op:string; payload:Json }; Returns: Json }
       yaounde_personnel: { Args: never; Returns: Json }

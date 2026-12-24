@@ -141,7 +141,7 @@ export default function AccessSettings(){
             <p className="text-muted-foreground">{p.positions?.name||'Sans poste'} · {p.structures?.name}</p>
             {!!sites.length&&<p>Responsable de site · {sites.join(', ')}</p>}
           </div>
-          <span className="bg-muted rounded px-2 py-1">{p.id===profile.id&&isSuperAdmin?'Super administrateur':r?labels[r]:'Rôle à vérifier'}</span>
+          <span className="bg-muted rounded px-2 py-1">{p.id===profile.id&&isSuperAdmin?'Super administrateur':isYaoundeLead(p.positions?.name)?'Manager · Yaoundé':r?labels[r]:'Rôle à vérifier'}</span>
           {editable(p)&&r?<Button variant="outline" size="sm" onClick={()=>{setPerson(p);setNext(r);setSite('');setError('')}}>Gérer les accès</Button>:
             <span className="flex items-center gap-1 text-muted-foreground"><Lock size={14}/>Protégé</span>}
         </li>
@@ -150,14 +150,14 @@ export default function AccessSettings(){
     <Dialog open={!!person} onOpenChange={v=>{if(!v&&!busy)setPerson(null)}}>
       {person&&before&&<DialogContent>
         <DialogHeader><DialogTitle>Gérer les accès</DialogTitle>
-          <DialogDescription>{fullName(person)} · {person.structures?.name} · {labels[before]}</DialogDescription>
+          <DialogDescription>{fullName(person)} · {person.structures?.name} · {isYaoundeLead(person.positions?.name)?'Manager · Yaoundé':labels[before]}</DialogDescription>
         </DialogHeader>
         <label className="grid gap-2 text-sm">Rôle
           <select disabled={busy} value={next} className={selectClass} onChange={e=>{setNext(e.target.value as AppRole);setSite('');setError('')}}>
-            <option value="employee">Employé</option><option disabled={isYaoundeLead(person.positions?.name)} value="manager">Manager</option>
+            <option value="employee">{isYaoundeLead(person.positions?.name)?'Manager · Yaoundé':'Employé'}</option><option disabled={isYaoundeLead(person.positions?.name)} value="manager">Manager</option>
           </select>
         </label>
-        {isYaoundeLead(person.positions?.name) && <p>Le responsable de Yaoundé dispose d’un accès régional. Le rôle Manager donnerait accès à toute la structure.</p>}
+        {isYaoundeLead(person.positions?.name) && <p>Manager de Yaoundé · DAS et Magistère. Les droits de management sont liés au poste et limités aux sites de Yaoundé.</p>}
         {changingRole?<p className="text-sm bg-muted p-3 rounded">{next==='manager'?
           'Accorde la gestion du personnel, des sites, des rapports et des pointages de la structure. Le menu de pointage personnel peut disparaître.':
           'Retire le rôle manager. Les permissions RH et les responsabilités de site existantes sont conservées.'}</p>:

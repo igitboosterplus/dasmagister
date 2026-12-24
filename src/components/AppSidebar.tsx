@@ -119,7 +119,7 @@ export default function AppSidebar() {
 
   useEffect(() => {
     const checkSiteResponsibilityAndStructure = async () => {
-      if (!profile?.id) {
+      if (!profile?.id || isYaoundeLead(profile.position_name)) {
         setIsSiteResponsible(false);
         setCheckingResponsibility(false);
         return;
@@ -203,8 +203,9 @@ export default function AppSidebar() {
   const mainNavItems = filteredItems.filter((i) => !i.isSpace);
   if (isYaoundeLead(profile?.position_name)) {
     mainNavItems.splice(0,mainNavItems.length,
-      {label:'Gestion de Yaoundé',path:'/yaounde',roles:['employee'],icon:LayoutDashboard},
-      {label:'Personnel régional',path:'/yaounde/personnel',roles:['employee'],icon:Users},
+      {label:'Tableau manager',path:'/dashboard/manager',roles:['manager'],icon:LayoutDashboard},
+      {label:'Vue de Yaoundé',path:'/yaounde',roles:['manager'],icon:Users},
+      ...navItems.filter(i=>i.roles.includes('manager') && !i.isSpace && i.path!=='/dashboard'),
       {label:'Demandes régionales',path:'/yaounde/demandes',roles:['employee'],icon:Shield},
       {label:'Mon pointage',path:'/attendance',roles:['employee'],icon:Clock},
       {label:'Mes rapports',path:'/reports/employer',roles:['employee'],icon:BarChart3})
@@ -213,11 +214,11 @@ export default function AppSidebar() {
     {label:'Tableau manager',path:'/dashboard/manager',roles:['admin'],icon:LayoutDashboard},
     {label:'Tableau employé',path:'/dashboard/employee',roles:['admin'],icon:LayoutDashboard}
   )
-  const spaceNavItems = filteredItems.filter((i) => i.isSpace);
+  const spaceNavItems = (isYaoundeLead(profile?.position_name)?navItems:filteredItems).filter((i) => i.isSpace);
 
   const getRoleBadge = (r: string | null) => {
     if (isSuperAdmin) return 'Super administrateur'
-    if (isYaoundeLead(profile?.position_name)) return 'Responsable de Yaoundé'
+    if (isYaoundeLead(profile?.position_name)) return 'Manager · Yaoundé'
     if (isRhManager) return 'Responsable RH (Manager)';
     const labels: Record<string, string> = {
       admin: 'Administrateur',

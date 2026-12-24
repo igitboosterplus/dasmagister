@@ -127,6 +127,7 @@ interface EmployeeItem {
 
 export default function Employees() {
   const { role, profile, isRhManager, isSuperAdmin } = useAuth();
+  const regional=isYaoundeLead(profile?.position_name)
   const [passwordTarget,setPasswordTarget] = useState<EmployeeItem|null>(null);
   const [changingPassword,setChangingPassword] = useState(false);
   const [passwordError,setPasswordError] = useState('');
@@ -251,6 +252,7 @@ export default function Employees() {
   const canManageEmployee = (
     employee: EmployeeItem
   ) => {
+    if(regional && employee.id===profile?.id) return false
     if (role === 'admin') {
       return employee.role !== 'admin';
     }
@@ -1166,7 +1168,7 @@ export default function Employees() {
       const {
         error,
       } = await supabase.rpc(
-        'deactivate_employee',
+        regional?'yd_deactivate':'deactivate_employee',
         {
           p_employee_id:
             selectedEmployee.id,
@@ -1495,7 +1497,7 @@ export default function Employees() {
         if(selectedSites.some(site=>!canAssignSite(site))) {
           throw new Error("Retirez les sites hors de la ville ou de la structure autorisée.")
         }
-        const {error:assignmentError}=await supabase.rpc('save_staff_sites',{
+        const {error:assignmentError}=await supabase.rpc(regional?'yd_edit_staff':'save_staff_sites',{
           staff:editingEmployee.id,post:selectedPositionId,site_ids:selectedSiteIds,
           lead_site:isResponsiblePosition ? selectedResponsibleSiteId || null : null
         })
@@ -1543,7 +1545,7 @@ export default function Employees() {
           if (promoteError) {
             throw new Error(`Impossible de promouvoir l'employé: ${promoteError.message}`);
           }
-        } else if (existingRole && selectedRole !== 'manager') {
+        } else if (!regional && existingRole && selectedRole !== 'manager') {
           const {
             error:
             roleUpdateError,
@@ -1565,7 +1567,7 @@ export default function Employees() {
               `Impossible de modifier le rôle : ${roleUpdateError.message}`
             );
           }
-        } else if (!existingRole && selectedRole !== 'manager') {
+        } else if (!regional && !existingRole && selectedRole !== 'manager') {
           const {
             error:
             roleInsertError,
@@ -2062,7 +2064,7 @@ export default function Employees() {
                                         )}
                                         `}
                                       >
-                                        {getRoleLabel(
+                                        {isYaoundeLead(employee.position)?'Manager · Yaoundé':getRoleLabel(
                                           employee.role
                                         )}
                                       </span>
@@ -2548,7 +2550,7 @@ export default function Employees() {
                   <SelectContent>
 
                     <SelectItem value="employee">
-                      Employé
+                      {isYaoundeLead(positions.find(p=>p.id===selectedPositionId)?.name)?'Manager · Yaoundé':'Employé'}
                     </SelectItem>
 
                     {role === 'admin' && (

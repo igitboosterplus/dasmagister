@@ -12,6 +12,7 @@ import {
 
 import DashboardLayout from '@/components/DashboardLayout';
 import { useAuth } from '@/hooks/useAuth';
+import {isYaoundeLead} from '@/lib/positions';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/components/ui/use-toast';
 
@@ -99,6 +100,7 @@ interface Employee {
 interface Site {
   id: string;
   name: string;
+  structure_id?: string;
 }
 
 interface AttendanceRow {
@@ -456,6 +458,7 @@ const {
 
     site:sites (
       id,
+      structure_id,
       name
     )
   `)
@@ -471,6 +474,9 @@ const {
         }
 
         let allRows = (data as unknown as AttendanceRow[]) || [];
+        if(isYaoundeLead(profile?.position_name)){
+          allRows=allRows.filter(row=>row.site?.structure_id===profile?.structure_id && row.employee_id!==profile?.id)
+        }
 
         // SPECIFIQUE DAS-SARL : Intégration des missions du jour
         if (profile?.structure_id) {

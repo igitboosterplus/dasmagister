@@ -202,7 +202,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const capitalizedDate = todayFormatted.charAt(0).toUpperCase() + todayFormatted.slice(1);
 
   const getRoleLabel = (r: string | null) => {
-    if(isYaoundeLead(profile?.position_name)) return 'Responsable de Yaoundé';
+    if(isYaoundeLead(profile?.position_name)) return 'Manager · Yaoundé';
     switch (r) {
       case 'admin':
         return 'Administrateur';

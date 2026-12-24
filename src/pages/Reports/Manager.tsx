@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import DashboardLayout from '@/components/DashboardLayout'
 import { useAuth } from '@/hooks/useAuth'
+import {isYaoundeLead} from '@/lib/positions'
 import { supabase } from '@/integrations/supabase/client'
 import {
   getFriendlyReportErrorMessage,
@@ -577,6 +578,7 @@ export default function ManagerReportsPage() {
             )
           `)
           .or(
+            isYaoundeLead(profile.position_name) ? `and(structure_id.eq.${profile.structure_id},employee_id.neq.${profile.id})` :
             `recipient_employee_id.eq.${profile.id},` +
             `recipient_id.eq.${profile.id}`,
           )
@@ -775,7 +777,7 @@ export default function ManagerReportsPage() {
           }
         })
 
-        setSites(siteData ?? [])
+        setSites((siteData ?? []).filter(s=>!isYaoundeLead(profile.position_name) || s.structure_id===profile.structure_id))
         setReportTypes(typeData ?? [])
         setReports(enrichedReports)
       } catch (error) {
