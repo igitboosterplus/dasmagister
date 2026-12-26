@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import DashboardLayout from '@/components/DashboardLayout';
 import { useAuth } from '@/hooks/useAuth';
-import { isYaoundeLead, normalize, available, managesSite, positionFields, type Position as PositionItem } from '@/lib/positions';
+import { isDirector, isYaoundeLead, normalize, available, managesSite, positionFields, type Position as PositionItem } from '@/lib/positions';
 import { supabase } from '@/integrations/supabase/client';
 
 import {
@@ -79,6 +79,7 @@ interface StructureItem {
 }
 
 interface SiteItem {
+  structures: {name:string;code:string|null} | null;
   cities: {name:string} | null;
   id: string;
   name: string;
@@ -143,6 +144,7 @@ export default function Employees() {
   function canAssignSite(site:SiteItem) {
     const title=normalize(positions.find(p=>p.id===selectedPositionId)?.name.trim()||'')
     const same=site.structure_id===editingEmployee?.structure_id
+    if(isDirector(title) && isSuperAdmin) return same || ['das-sarl','magistere'].includes(normalize(site.structures?.code||''))
     if(!['responsable yaounde','responsable bafoussam'].includes(title)) return same
     return (same || isSuperAdmin) && title==='responsable '+normalize(site.cities?.name.trim()||'')
   }
@@ -806,6 +808,7 @@ export default function Employees() {
         .from('sites')
         .select(`
           cities(name),
+          structures(name,code),
           id,
           name,
           structure_id
@@ -1501,6 +1504,9 @@ export default function Employees() {
           staff:editingEmployee.id,post:selectedPositionId,site_ids:selectedSiteIds,
           lead_site:isResponsiblePosition ? selectedResponsibleSiteId || null : null
         })
+        if(assignmentError?.code==='42501') throw new Error(isSuperAdmin
+          ? 'Supabase a refusé cette affectation. Vérifiez le correctif SQL des affectations entre structures et reconnectez-vous.'
+          : 'Vos droits ne permettent pas cette affectation. Vérifiez la structure du salarié et les sites choisis.')
         if(assignmentError) throw new Error(assignmentError.code==='PGRST202'
           ? 'Installez la mise à jour SQL des affectations régionales.'
           : assignmentError.message)
@@ -1545,7 +1551,7 @@ export default function Employees() {
           if (promoteError) {
             throw new Error(`Impossible de promouvoir l'employé: ${promoteError.message}`);
           }
-        } else if (!regional && existingRole && selectedRole !== 'manager') {
+        } else if (!regional && existingRole && existingRole.role !== selectedRole && selectedRole !== 'manager') {
           const {
             error:
             roleUpdateError,
@@ -2731,7 +2737,7 @@ export default function Employees() {
                           <Building2 className="h-4 w-4 text-muted-foreground" />
 
                           <span>
-                            {site.name} {site.cities?.name && ' - '+site.cities.name} {!canAssignSite(site) && '(hors zone, retirer)'}
+                            {site.name} {site.cities?.name && ' · '+site.cities.name} {site.structures?.name && ' · '+site.structures.name} {!canAssignSite(site) && '(hors zone, retirer)'}
                           </span>
 
                         </label>

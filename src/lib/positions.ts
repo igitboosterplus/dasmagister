@@ -9,6 +9,10 @@ export interface Position {
 export const positionFields = 'id,name,structure_id,is_responsible_position,is_active'
 export const normalize = (s:string) => s.trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'')
 
+export function isDirector(name?:string|null) {
+  return ['dg','directeur general','directrice generale'].includes(normalize(name || ''))
+}
+
 export function isYaoundeLead(name?:string|null) {
   return normalize(name?.trim() || '') === 'responsable yaounde'
 }

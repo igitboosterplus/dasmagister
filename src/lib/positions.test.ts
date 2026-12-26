@@ -1,5 +1,12 @@
 import { expect, it } from 'vitest'
-import { available, missingPositions, managesSite } from './positions'
+import { available, missingPositions, managesSite, isDirector } from './positions'
+
+it('reconnaît la direction générale sans inclure les adjoints',()=>{
+  expect(isDirector('DG')).toBe(true)
+  expect(isDirector('Directrice générale')).toBe(true)
+  expect(isDirector('Directeur général adjoint')).toBe(false)
+  expect(isDirector('Gérante de cave')).toBe(false)
+})
 
 const structures=[{id:'D',code:'Das-Sarl'},{id:'M',code:'MAGISTERE'}]
 const rows=missingPositions(structures,[]).map((p,i)=>({...p,id:String(i),is_active:true}))
